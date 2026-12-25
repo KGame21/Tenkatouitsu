@@ -542,6 +542,19 @@ button.cmd.locked { opacity: 0.45; }
 .book .gloss { margin-top: 10px; }
 .book .gloss p { line-height: 1.9; margin: 0 0 8px; }
 
+/* ---------- 玉ノ島 ---------- */
+.tscene { display: block; width: 100%; height: 132px; object-fit: cover; image-rendering: pixelated; border: 2px solid var(--ink); border-radius: 6px; margin-bottom: 8px; }
+.tama .cmdhead { flex-wrap: wrap; }
+.tama .jobs { margin-top: 10px; grid-template-columns: 1fr 1fr; }
+.tama .result { margin-top: 10px; }
+button.job.req { grid-column: 1 / -1; background: #fff6d8; }
+.tsteps { margin: 10px 0; padding: 4px 12px 8px; background: var(--paper2); border-radius: 6px; }
+.tsteps .ok { color: #3b7a3a; }
+.trank { display: flex; flex-direction: column; gap: 4px; }
+.trow { display: grid; grid-template-columns: 2em 18px minmax(9em, 1fr) 2fr 3em 4em; gap: 8px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--paper3); }
+.trow.me { background: #fff6d8; font-weight: bold; }
+.tno, .tv { text-align: right; }
+
 </style>
 </head>
 <body>
@@ -565,8 +578,8 @@ button.cmd.locked { opacity: 0.45; }
 (function () {
   'use strict';
   const SG = (window.SG = window.SG || {});
-  SG.VERSION = '0.6.0';
-  SG.SAVE_VERSION = 6; // 2：島を輪の形に作り直した 3：内政と武将 4：合戦（装備・悪名） 5：外交・忍び 6：人と物語（家宝・鉄砲伝来）
+  SG.VERSION = '0.7.0';
+  SG.SAVE_VERSION = 7; // 2：島を輪の形に作り直した 3：内政と武将 4：合戦（装備・悪名） 5：外交・忍び 6：人と物語（家宝・鉄砲伝来） 7：玉ノ島（船・信望）
   SG.TITLE = '天下一島';
   SG.SUBTITLE = '〜鏡ヶ島戦国記〜';
 })();
@@ -879,6 +892,27 @@ button.cmd.locked { opacity: 0.45; }
       LEAVE_LOY: 15, // 忠誠がこれより低い武将は、出奔する（家を出る）ことがある
       LEAVE_P: 0.04,
       SCHEME_ON_PLAYER: { easy: 0.4, normal: 1, hard: 1.4 }, // ほかの大名があなたに計略を使う確率の倍率
+    },
+
+    // ---------- 玉ノ島（決定ログ #45） ----------
+    TAMA: {
+      SHIP_COST: [2000e4, 5000e4, 1e8], // 船 1〜3 そうめの値段。1 そうにつき、毎ターン武将を 1 人送れる
+      DONATE: [[300e4, 6], [1000e4, 13], [3000e4, 25], [1e8, 45], [3e8, 75]], // 寄進：[お金, 信望（政治 50 のとき）]
+      WANT: 4, WANT_RATE: 2.5, OTHER_RATE: 1.4, MARKET_SIN: 3, // 島の市：求められている名産品の数・売る値段の倍率
+      DEAL_COST: [500e4, 2000e4, 6000e4], DEAL_RATE: 0.55, // 島の市の安い品：使うお金・ふつうの値段の何倍か
+      SHUGYO_COST: 300e4, SHUGYO_TURNS: 6, SHUGYO_MAX: 2, SHUGYO_SKILL: 0.3, // 修行：お金・ターン・同時に行ける人・特技を覚える確率
+      TRY_SIN: 2, // お願いに失敗したときの信望
+      KEEPER_MIN: 30, // 「鏡の守り手」になるのに要る信望
+      KEEPER_LOYALTY: 6, // 守り手の国の民忠の落ち着く先に足す
+      KEEPER_F: 6, // 守り手になったときに上がる、ほかの大名との友好度
+      KEEPER_RATIO: 1.3, // 守り手を攻めるには、さらにこれだけ強くないといけない（ほかの大名）
+      KEEPER_SURRENDER: 0.75, // 守り手の降伏勧告：要る力の差の倍率
+      YEAR_KEEP: 0.5, // 年の初めに残る信望（守り手は 0 になる）
+      ATTACK_SIN: 20, ATTACK_F: 5, // 守り手を攻めたときに下がる信望・友好度
+      CALL_LANDS: 5, // この数の国を持つ大名に、包囲網をよびかけられる
+      REQ_WAIT: 2, // お願いが出てから、ほかの大名が動きだすまで
+      AI_SHIP_P: 0.15, AI_GO_P: 0.35, AI_REQ_P: 0.3, AI_CALL_TURN: 96,
+      AI_PORT_TURN: { gaiko: 12, naisei: 24, sakuryaku: 36, mosho: 60 }, // ほかの大名が、港を先に建てはじめるターン
     },
   };
 })(window.SG);
@@ -1332,6 +1366,87 @@ button.cmd.locked { opacity: 0.45; }
     '戦場': 'せんじょう', '日数': 'にっすう', '行動': 'こうどう', '上書': 'うわが', '家中': 'かちゅう', '色分': 'いろわ', '見出': 'みだ', '日照': 'ひで', '失い': 'うしな', '引い': 'ひ', '解放': 'かいほう', '勝敗': 'しょうはい', '火': 'ひ', '青い': 'あお', '頭': 'とう', '馬': 'うま', '装備': 'そうび', '計略': 'けいりゃく', '城壁': 'じょうへき', '城門': 'じょうもん', '天守': 'てんしゅ',
     '尽き': 'つ', '続い': 'つづ', '置け': 'お', '置く': 'お', '約': 'やく', '決まっ': 'き', '決める': 'き', '決め': 'き',
     // Phase 4：家宝
+    // 玉ノ島
+    '不利': 'ふり',
+    '不漁': 'ふりょう',
+    '争っ': 'あらそ',
+    '仕入れ': 'しい',
+    '会い': 'あ',
+    '会': 'かい',
+    '伸び': 'の',
+    '位': 'い',
+    '修行': 'しゅぎょう',
+    '修行中': 'しゅぎょうちゅう',
+    '大工': 'だいく',
+    '大喜び': 'おおよろこ',
+    '奉納試合': 'ほうのうじあい',
+    '宝': 'たから',
+    '玉ノ宮': 'たま|みや',
+    '寄進': 'きしん',
+    '屋根': 'やね',
+    '嵐': 'あらし',
+    '島の市': 'しま|いち',
+    '市で': 'いち',
+    '市では': 'いち',
+    '漁師': 'りょうし',
+    '帰っ': 'かえ',
+    '帰る': 'かえ',
+    '海の底': 'うみ|そこ',
+    '役目': 'やくめ',
+    '役に立': 'やく|た',
+    '月後': 'げつご',
+    '知恵': 'ちえ',
+    '知れわた': 'し',
+    '方は': 'かた',
+    '早い者勝ち': 'はや|ものが',
+    '信望': 'しんぼう',
+    '来まし': 'き',
+    '果たし': 'は',
+    '果たす': 'は',
+    '果たされ': 'は',
+    '武芸': 'ぶげい',
+    '求められ': 'もと',
+    '海賊退治': 'かいぞくたいじ',
+    '海賊': 'かいぞく',
+    '難破': 'なんぱ',
+    'お礼': 'れい',
+    '礼': 'れい',
+    '社': 'やしろ',
+    '祭り': 'まつ',
+    '仲立ち': 'なかだ',
+    '腕の立つ': 'うで|た',
+    '覚える': 'おぼ',
+    '解け': 'と',
+    '解き': 'と',
+    '試合': 'しあい',
+    '近道': 'ちかみち',
+    '造る': 'つく',
+    '造り': 'つく',
+    '造れ': 'つく',
+    '年間': 'ねんかん',
+    '願い': 'ねが',
+    '勝ちぬ': 'か',
+    '道場': 'どうじょう',
+    '使い道': 'つか|みち',
+    '行い': 'おこな',
+    '争': 'あらそ',
+    '行く': 'い',
+    '広がり': 'ひろ',
+    '内海': 'うちうみ',
+    '長く': 'なが',
+    '安く': 'やす',
+    '信頼': 'しんらい',
+    '空でし': 'から',
+    '順位': 'じゅんい',
+    '家から': 'いえ',
+    '家を長': 'いえ|なが',
+    '入り': 'はい',
+    '入ら': 'はい',
+    '入る': 'はい',
+    '一番': 'いちばん',
+    '分けてほ': 'わ',
+    '分ける': 'わ', '後に帰': 'ご|かえ',
+    '勝ち': 'か', '勝つ': 'か', '勝て': 'か', '勝っ': 'か', '晴れ': 'は', '連れ': 'つ', '重い': 'おも', '重く': 'おも', '重さ': 'おも', '信じ': 'しん', '頼め': 'たの', '頼み': 'たの', '頼ん': 'たの', '頼む': 'たの', '三白眼': 'さんぱくがん', '八の字': 'はち|じ', '四角い': 'しかく', '怒り': 'いか', '広さ': 'ひろ', '広い': 'ひろ', '長押し': 'ながお', '光る': 'ひか', '光く': 'ひか', '光を': 'ひかり', '光に': 'ひかり', '房の': 'ふさ', '明るい': 'あか', '時を': 'とき', '長い': 'なが',
     '墨一色': 'すみいっしょく', '天': 'てん', '戦乱': 'せんらん', '世': 'よ', '深まっ': 'ふか', '境': 'さかい', '固め': 'かた', '人数': 'にんずう', '年中': 'ねんじゅう', '数時間': 'すうじかん', '夜明け': 'よあ', '名高い': 'なだか', '一度': 'いちど', '便利': 'べんり', '困っ': 'こま', '左下': 'ひだりした', '帯': 'おび', '相談役': 'そうだんやく', '得る': 'え', '指': 'ゆび', '遊び方': 'あそ|かた', '本': 'ほん', '段構え': 'だんがま', '決まり': 'き', '滅び': 'ほろ', '品物': 'しなもの', '手を組ん': 'て|く', '点線': 'てんせん', '説明': 'せつめい', '読み': 'よ', '初めて': 'はじ', '右下': 'みぎした', '右上': 'みぎうえ', '右': 'みぎ', '最後': 'さいご', '相性': 'あいしょう', '治め方': 'おさ|かた', '楽しみ': 'たの', '過ぎ': 'す', '集まり': 'あつ', '集まっ': 'あつ', '集め': 'あつ', '効果音': 'こうかおん', '音楽': 'おんがく', '音量': 'おんりょう', '身': 'み', '幅': 'はば', '服': 'ふく', '消す': 'け', '消し': 'け', '漢字': 'かんじ', '登場': 'とうじょう', '遊べ': 'あそ', '遊ぶ': 'あそ', '遊ん': 'あそ', '黒': 'くろ', '伝わ': 'つた', '鉄砲鍛冶': 'てっぽうかじ', '鍛冶': 'かじ', '挺': 'ちょう', '流れ着': 'なが|つ', '鉄砲伝来': 'てっぽうでんらい', '伝来': 'でんらい', '亡くな': 'な', '儀式': 'ぎしき', '大人': 'おとな', '宝物': 'たからもの', '持て': 'も', '若い': 'わか', '朝日': 'あさひ', '茶入': 'ちゃいれ', '茶色': 'ちゃいろ', '雪国': 'ゆきぐに', '三つ': 'みっ', '与え': 'あた', '与える': 'あた', '世界': 'せかい', '秘伝': 'ひでん', '八つ': 'やっ', '刃文': 'はもん', '列': 'れつ', '名高い': 'なだか', '名刀': 'めいとう', '向こう': 'む', '和': 'わ', '茶器': 'ちゃき', '図': 'ず', '地の利': 'ち|り', '夜明け': 'よあ', '夜空': 'よぞら', '夜': 'よる', '大槍': 'おおやり', '大太刀': 'おおだち', '天下': 'てんか', '天気': 'てんき', '天の時': 'てん|とき', '岩': 'いわ', '細工': 'さいく', '巻物': 'まきもの', '帳面': 'ちょうめん', '彫り物': 'ほ|もの', '役立つ': 'やくだ', '打た': 'う', '水指': 'みずさし', '指揮': 'しき', '掛け軸': 'か|じく', '描か': 'えが', '教え': 'おし', '戦い方': 'たたか|かた', '使い方': 'つか|かた', '立て方': 'た|かた', '昔': 'むかし', '流れ星': 'なが|ぼし', '星': 'ほし', '映す': 'うつ', '茶杓': 'ちゃしゃく', '来た': 'き', '杯': 'さかずき', '松風': 'まつかぜ', '竹林': 'ちくりん', '槍': 'やり', '兵法書': 'へいほうしょ', '兵書': 'へいしょ', '波': 'なみ', '湯': 'ゆ', '潮': 'しお', '灰色': 'はいいろ', '香炉': 'こうろ', '球': 'たま', '書画': 'しょが', '白い': 'しろ', '百': 'ひゃく', '茶碗': 'ちゃわん', '空': 'そら', '突け': 'つ', '竹': 'たけ', '筒': 'つつ', '策': 'さく', '細く': 'ほそ', '絵': 'え', '緑': 'みどり', '美しい': 'うつく', '美し': 'うつく', '翼': 'つばさ', '胸': 'むね', '苔': 'こけ', '鈴虫': 'すずむし', '南蛮': 'なんばん', '言わ': 'い', '説く': 'と', '読む': 'よ', '赤い': 'あか', '近く': 'ちか', '運': 'うん', '遠く': 'とお', '茶釜': 'ちゃがま', '鉄': 'てつ', '陣': 'じん', '陣形': 'じんけい', '雁': 'かり', '雲': 'くも', '黒雲': 'くろくも', '雷': 'かみなり', '霧': 'きり', '青み': 'あお', '鞘': 'さや', '音': 'おと', '鶴': 'つる', '黒い': 'くろ', '黒く': 'くろ', '龍': 'りゅう', '取り上げ': 'と|あ', '蔵': 'くら', '図鑑': 'ずかん', '行方知れず': 'ゆくえし', '格': 'かく',
     // Phase 4：顔のパーツ
     '天下一統': 'てんかいっとう', '代がわり': 'だい', '待た': 'ま', '待つ': 'ま', '待っ': 'ま',
@@ -1384,6 +1499,17 @@ button.cmd.locked { opacity: 0.45; }
     while (i < plain.length) {
       const c = plain[i];
       if (c === '\n') { out += '<br>'; i++; continue; }
+      // 数のあとの言葉：1 人（ひとり）・3 人（にん）・3 か月（げつ）・5 か国（こく）
+      if (/[0-9０-９]/.test(c) && !/[0-9,.]/.test(plain[i - 1] || '')) {
+        const one = /^([12]) ?人(?!び|々|目|前)/.exec(plain.slice(i, i + 5));
+        if (one) { out += rb(one[0], one[1] === '1' ? 'ひとり' : 'ふたり'); i += one[0].length; continue; }
+      }
+      const num = c === '人' ? /[0-9] ?$/ : c === '月' || c === '国' ? /[0-9] ?か$/ : null;
+      if (num && num.test(plain.slice(Math.max(0, i - 3), i)) && !/[び々]/.test(plain[i + 1] || '')) {
+        out += rb(c, c === '人' ? 'にん' : c === '月' ? 'げつ' : 'こく');
+        i++;
+        continue;
+      }
       if (!KANJI.test(c)) { out += esc(c); i++; continue; }
       const list = byFirst.get(c);
       let hit = null;
@@ -1503,6 +1629,12 @@ button.cmd.locked { opacity: 0.45; }
     { key: '家老', group: '武将', text: 'いちばん上の身分。家老になれる人数は、国の数で決まります（1 ＋ 国の数 ÷ 3 人）。' },
     { key: '在野', group: '武将', text: 'どの大名にも仕えていない武将。「人事」の「武将を探す」で見つけて、家来にさそえます。' },
     { key: '軍師', group: 'その他', text: '画面の左下にいる、あなたの相談役。やることを教えてくれます。顔を押すと、やることリストと最近の出来事が見られます。' },
+    { key: '玉ノ島', group: '玉ノ島', text: '鏡の海のまん中にある、だれのものでもない島。お社「玉ノ宮」があり、争ってはいけません。内海に面した国に港を建てて船を造ると、武将を送れます。' },
+    { key: '信望', group: '玉ノ島', text: '玉ノ島の人びとからの信頼。お願いを果たす・寄進する・市で品物を売ると上がります。「仲立ち」で使うか、ためて正月に「鏡の守り手」をねらいます。正月に半分になります。' },
+    { key: '鏡の守り手', group: '玉ノ島', text: '正月に信望がいちばん高い大名がなれる、1 年間の役目。民忠が上がりやすく、攻められにくくなり、降伏もすすめやすくなります。2 年つづけてはなれません。' },
+    { key: '寄進', group: '玉ノ島', text: 'お社にお金をおさめること。信望が上がります。季節に 1 回できます。' },
+    { key: '修行', group: '玉ノ島', text: 'お社の道場で、武将の能力をきたえること。3 か月のあいだ仕事も合戦もできませんが、能力が上がり、特技を覚えることもあります。' },
+    { key: '仲立ち', group: '玉ノ島', text: '信望を使って、お社に話をまとめてもらうこと。かならず成功する停戦や、包囲網をとくこと、強い大名への包囲網のよびかけができます。' },
     { key: '交易', group: '外交', text: '仲のよい大名と品物をやりとりして、お金を得ること。' },
   ];
 
@@ -1561,6 +1693,15 @@ button.cmd.locked { opacity: 0.45; }
       ],
     },
     {
+      title: '玉ノ島',
+      text: [
+        '地図のまん中の[[玉ノ島]]は、だれのものでもない島です。鏡の海に面した国に「港」を建て、船を造ると、武将を送れます。地図の島をタップすると開きます。',
+        'お社のお願いを果たしたり、[[寄進]]をしたりすると[[信望]]が集まります。お願いは季節に 1 つで、ほかの大名と早い者勝ちです。',
+        '信望は、「[[仲立ち]]」ですぐ使うか、ためて正月に「[[鏡の守り手]]」をねらうかの 2 つに 1 つ。強い大名にかこまれたら停戦、強くなりすぎた大名がいたら包囲網のよびかけが役に立ちます。',
+        '島の市では、求められている名産品が高く売れます。[[修行]]に出した武将は、強くなって帰ってきます。ただし、送った武将はそのターン、国の仕事や合戦ができません。',
+      ],
+    },
+    {
       title: '武将と家宝',
       text: [
         '武将には統率・武勇・政治・知略の 4 つの能力と、[[特技]]があります。仕事や合戦で[[手柄]]をたてると「人事」の「[[出世]]」で身分を上げられます。待たせすぎると[[忠誠]]が下がります。',
@@ -1611,9 +1752,9 @@ button.cmd.locked { opacity: 0.45; }
       ],
     },
 
-    // 真ん中の島：国はない。船がないと行けないので、はじめは飾り
+    // 真ん中の島：だれのものでもない島。船で武将を送れる（決定ログ #45。sim/tama.js）
     decos: [
-      { name: ['玉ノ島', 'たまのしま'], note: '鏡の海にうかぶ島。船がないと行けない', spine: [[94, 54, 8], [100, 52, 9], [107, 56, 8]] },
+      { name: ['玉ノ島', 'たまのしま'], note: 'タップで島のようす', spine: [[94, 54, 8], [100, 52, 9], [107, 56, 8]] },
     ],
 
     // 国：[列の番号, 0, 輪の中の位置（−1 内海側 〜 0 まん中 〜 1 外海側）, [名前, よみ], 名産品]
@@ -1777,9 +1918,18 @@ button.cmd.locked { opacity: 0.45; }
     seeds.forEach((s, k) => (prov[at(s[0], s[1])] = k));
     makeContiguous(prov, seeds, W, H);
 
+    // 内海（鏡の海）：地図のはしの海とつながっていない海
+    const outer = new Uint8Array(N);
+    const st = [];
+    for (let i = 0; i < N; i++) { const x = i % W, y = (i / W) | 0; if ((x === 0 || y === 0 || x === W - 1 || y === H - 1) && !land[i]) { outer[i] = 1; st.push(i); } }
+    while (st.length) {
+      const i = st.pop(), x = i % W, y = (i / W) | 0;
+      for (const [dx, dy] of DIRS) { const nx = x + dx, ny = y + dy; if (inside(nx, ny) && !land[at(nx, ny)] && !outer[at(nx, ny)]) { outer[at(nx, ny)] = 1; st.push(at(nx, ny)); } }
+    }
+
     // ---------- 5. 国ごとの集計・隣の国・境目の線 ----------
     const P = seeds.map((s, k) => ({
-      id: k, castle: [s[0], s[1]], tiles: 0, plain: 0, forest: 0, hill: 0, mountain: 0, coastal: false, river: false,
+      id: k, castle: [s[0], s[1]], tiles: 0, plain: 0, forest: 0, hill: 0, mountain: 0, coastal: false, inner: false, river: false,
       sx: 0, sy: 0, minX: W, minY: H, maxX: 0, maxY: 0, edges: [], neighbors: [], borderMid: {},
     }));
     const shared = new Map(); // "p,q" → [数, x合計, y合計]
@@ -1804,6 +1954,7 @@ button.cmd.locked { opacity: 0.45; }
         for (const [dx, dy] of DIRS) {
           const nx = x + dx, ny = y + dy;
           const q = inside(nx, ny) ? prov[at(nx, ny)] : -1;
+          if (inside(nx, ny) && !land[at(nx, ny)] && !outer[at(nx, ny)]) o.inner = true; // 鏡の海に面している
           if (q === p) continue;
           // マスの辺（マス単位の座標）
           const ex1 = dx === 1 ? x + 1 : x, ey1 = dy === 1 ? y + 1 : y;
@@ -2456,7 +2607,7 @@ button.cmd.locked { opacity: 0.45; }
   const wheatOf = (s, p) => p.fields * B.WHEAT_PER_FIELD * taxRate(s, p.owner) * B.RICE_SHARE;
   const eatOf = (p) => (p.troops * B.FOOD_PER_TROOP_YEAR) / B.TURNS_PER_YEAR;
   const specRate = (p) => C.SPEC_RATE + p.commerce / C.SPEC_PER_COMMERCE;
-  const loyaltyTarget = (s, p) => B.LOYALTY_BASE - (taxRate(s, p.owner) - 0.2) * 100 + (has(p, 'tera') ? FE.teraLoyalty : 0);
+  const loyaltyTarget = (s, p) => B.LOYALTY_BASE - (taxRate(s, p.owner) - 0.2) * 100 + (has(p, 'tera') ? FE.teraLoyalty : 0) + (SG.Tama && SG.Tama.isKeeper(s, p.owner) ? B.TAMA.KEEPER_LOYALTY : 0);
 
   // 大名家の 1 ターンの見込み（画面と軍師が使う）
   function forecast(s, c) {
@@ -2916,7 +3067,10 @@ button.cmd.locked { opacity: 0.45; }
     // 施設の枠が空いていれば、そのためにお金をためる（ほかの仕事でお金を使いきらない）
     let saving = 0;
     if (p.fac.length < E.slotsTotal(p)) {
-      const order = ['ichiba', s.teppo && !s.provinces.some((q) => q.owner === p.owner && q.fac.includes('kaji')) ? 'kaji' : null, p.loyalty < 55 ? 'tera' : null, p.spec === 'kin' && p.mine ? 'kozan' : null, 'gyoson', 'minato', 'bokujo', 'tera', 'kozan'];
+      // 鏡の海に面した国を持つのに港がない大名は、玉ノ島へ行くために港を早めに建てる（内政型・外交型はとくに早く）
+      const kd2 = p.owner !== s.player && SG.Diplo ? SG.Diplo.kindKey(p.owner) : '';
+      const sea = kd2 && s.turn >= B.TAMA.AI_PORT_TURN[kd2] && SG.Tama.innerProvs(s, p.owner).includes(k) && !SG.Tama.ports(s, p.owner).length;
+      const order = [sea ? 'minato' : null, 'ichiba', s.teppo && !s.provinces.some((q) => q.owner === p.owner && q.fac.includes('kaji')) ? 'kaji' : null, p.loyalty < 55 ? 'tera' : null, p.spec === 'kin' && p.mine ? 'kozan' : null, 'gyoson', 'minato', 'bokujo', 'tera', 'kozan'];
       const f = order.find((x) => x && !JOBS.build.args(s, k).find((a) => a.value === x).why);
       if (f) {
         if (dm.money >= C.FACILITIES[f].cost + reserve) add('build', 200, f);
@@ -3858,7 +4012,7 @@ button.cmd.locked { opacity: 0.45; }
       from, t, att: ac, def: p.owner, seed: (opts && opts.seed) >>> 0,
       units, food: army.food,
       defTroops: p.troops, defFood: castleFood(s, t), defTrain: p.training,
-      defOfficers: O.inProv(s, t).map((o) => o.id),
+      defOfficers: O.inProv(s, t).filter((o) => !(o.away > 0)).map((o) => o.id), // 修行で留守の武将は、守りに入らない
       month: d.month, climate: mp.climate,
       terrain: { plain: mp.plain, forest: mp.forest, hill: mp.hill, mountain: mp.mountain }, river: mp.river,
       defense: p.defense, branches: p.branches,
@@ -4043,6 +4197,8 @@ button.cmd.locked { opacity: 0.45; }
     const A = s.daimyo[cp.att], D = s.daimyo[cp.def];
     const survivors = attTroops(cp);
     if (SG.Diplo) SG.Diplo.onWar(s, cp.att, cp.def);
+    const bad = SG.Tama ? SG.Tama.onAttack(s, cp.att, cp.def) : '';
+    if (bad && cp.att === s.player) texts.push(bad);
     // 兵糧：攻め手の残りは持ち帰る。城の兵糧は使った分だけ減る
     A.food += Math.max(0, Math.round(cp.food));
     const used = Math.max(0, castleFood(s, cp.t) - cp.defFood);
@@ -4256,7 +4412,7 @@ button.cmd.locked { opacity: 0.45; }
           const pool = p.troops * 0.8 + helpers.reduce((a, h) => a + s.provinces[h].troops * WB().AI_POOL * 0.8, 0);
           const ratio = strength(s, k, pool) / Math.max(1, strength(s, t, q.troops) * (1 + q.defense / 200));
           const last = s.turn < W.LAST_PROV_TURNS && provsOf(s, q.owner).length <= 1 ? W.LAST_PROV_RATIO : 1; // 序盤、最後の 1 か国は必死に守る
-          if (ratio < W.AI_RATIO * midRatio * mod.ratio * last * (q.owner === s.player ? W.PLAYER_RATIO[s.difficulty] || 1 : 1)) continue;
+          if (ratio < W.AI_RATIO * midRatio * mod.ratio * last * (SG.Tama.isKeeper(s, q.owner) ? SG.B.TAMA.KEEPER_RATIO : 1) * (q.owner === s.player ? W.PLAYER_RATIO[s.difficulty] || 1 : 1)) continue;
           if (!best || ratio > best.ratio) best = { k, t, ratio, helpers };
         }
       }
@@ -4533,19 +4689,21 @@ button.cmd.locked { opacity: 0.45; }
     },
   });
   const surrenderRatio = (s, c, x) => power(s, c) / power(s, x);
-  const surrenderChance = (s, c, x, o) => clamp(((surrenderRatio(s, c, x) - DB().SURRENDER_RATIO) / 6 + (frTo(s, x) - 50) / 150 + (o.st.pol - 50) / 250 - (s.daimyo[c].infamy || 0) / 100) * kindOf(x).yield + 0.1, 0.03, 0.8);
+  // 「鏡の守り手」は、もっと小さい力の差でもすすめられる
+  const surrenderNeed = (s, c) => Math.round(DB().SURRENDER_RATIO * (SG.Tama.isKeeper(s, c) ? B.TAMA.KEEPER_SURRENDER : 1) * 10) / 10;
+  const surrenderChance = (s, c, x, o) => clamp(((surrenderRatio(s, c, x) - surrenderNeed(s, c)) / 6 + (frTo(s, x) - 50) / 150 + (o.st.pol - 50) / 250 - (s.daimyo[c].infamy || 0) / 100) * kindOf(x).yield + 0.1, 0.03, 0.8);
   def('kofuku', {
     cat: 'gaiko', name: '降伏勧告', stat: 'pol', skill: 'kosho', cost: () => 0,
     tip: 'ずっと弱いとなりの大名に、戦わずに家来になるようすすめる。成功すると国と武将がまとめて手に入る',
     check: (s, k) => (neighborClans(s, me(s, k)).size ? null : 'となりに大名がいません'),
     args: (s, k) => [...neighborClans(s, me(s, k))].map((x) => {
       const r = surrenderRatio(s, me(s, k), x);
-      return { value: x, label: fam(x), tip: '力の差 約 ' + r.toFixed(1) + ' 倍・' + powerTxt(s, me(s, k), x), cost: 0, why: r < DB().SURRENDER_RATIO ? '力の差が ' + DB().SURRENDER_RATIO + ' 倍より大きいときにできます（いま ' + r.toFixed(1) + ' 倍）' : null };
+      return { value: x, label: fam(x), tip: '力の差 約 ' + r.toFixed(1) + ' 倍・' + powerTxt(s, me(s, k), x), cost: 0, why: r < surrenderNeed(s, me(s, k)) ? '力の差が ' + surrenderNeed(s, me(s, k)) + ' 倍より大きいときにできます（いま ' + r.toFixed(1) + ' 倍）' : null };
     }),
     chanceArg: (s, k, o, x) => surrenderChance(s, me(s, k), x, o),
     run: (s, k, o, rng, x) => {
       const c = me(s, k);
-      if (surrenderRatio(s, c, x) >= DB().SURRENDER_RATIO && rng.chance(surrenderChance(s, c, x, o))) return absorb(s, x, c, rng).join(' ');
+      if (surrenderRatio(s, c, x) >= surrenderNeed(s, c) && rng.chance(surrenderChance(s, c, x, o))) return absorb(s, x, c, rng).join(' ');
       addF(s, c, x, -10);
       return fam(x) + 'は降伏をことわりました。友好度が下がりました。';
     },
@@ -4777,11 +4935,12 @@ button.cmd.locked { opacity: 0.45; }
     const lands = (c) => provsOf(s, c).length;
     const top = live.slice().sort((a, b) => lands(b) - lands(a))[0];
     const net = s.dip.net;
-    if (net && (!alive(s, net.target) || lands(net.target) < DB().NET_LANDS - 1)) {
+    // 玉ノ島でよびかけた包囲網（until あり）は、1 年つづく
+    if (net && (!alive(s, net.target) || (net.until ? net.until <= s.turn : lands(net.target) < DB().NET_LANDS - 1))) {
       say('dip', fam(net.target) + '包囲網はなくなりました。');
       s.dip.net = null;
     }
-    if (!s.dip.net && top != null && lands(top) >= DB().NET_LANDS) {
+    if (!s.dip.net && top != null && lands(top) >= DB().NET_LANDS && !SG.Tama.noNet(s, top)) {
       const nbs = neighborClans(s, top);
       const members = live.filter((c) => c !== top && c !== P && (nbs.has(c) || kindKey(c) === 'gaiko') && !isAlly(s, c, top));
       if (members.length >= 2) {
@@ -4818,6 +4977,11 @@ button.cmd.locked { opacity: 0.45; }
       setTruce(s, P, c, DB().TRUCE_TURNS);
       return fam(c) + 'と停戦しました（1 年）。';
     }
+    if (offer.kind === 'mediate') {
+      if (!yes) { SG.Tama.addSin(s, P, -15); addF(s, P, c, -5); return '玉ノ宮の仲立ちを断りました。信望が 15 下がりました。'; }
+      setTruce(s, P, c, DB().TRUCE_TURNS); SG.Tama.addSin(s, P, 5);
+      return '玉ノ宮の仲立ちで、' + fam(c) + 'と停戦しました（1 年）。信望 +5。';
+    }
     if (offer.kind === 'surrender') {
       if (!yes) { addF(s, P, c, 5); return fam(c) + 'の申し出を断りました。'; }
       return absorb(s, c, P, rng).join(' ');
@@ -4834,6 +4998,7 @@ button.cmd.locked { opacity: 0.45; }
     return {
       ally: [who + 'から、同盟の申しこみがとどきました。', '3 年のあいだ、たがいに攻めない約束です。同盟国には援軍をたのめます。', '同盟を結ぶ', '断る'],
       truce: [who + 'から、停戦の申しこみがとどきました。', '1 年のあいだ、たがいに攻めない約束です。', '停戦する', '断る'],
+      mediate: ['玉ノ宮の使いが、' + fam(c) + 'との停戦をすすめに来ました。', fam(c) + 'が仲立ちをたのんだようです。受けると 1 年のあいだ停戦し、信望が 5 上がります。断ると信望が 15 下がります。', '停戦する', '断る'],
       surrender: [who + 'から、家来になりたいという申し出がとどきました。', '受けると、' + fam(c) + 'の国と武将がまとめて手に入ります。', '家来にする', '断る'],
       gift: [who + 'から、贈り物がとどきました。', F.money(offer.money) + ' をいただきました。友好度が上がります。', 'ありがたく受けとる', null],
     }[offer.kind];
@@ -5193,6 +5358,452 @@ button.cmd.locked { opacity: 0.45; }
 //# sourceURL=sengoku/js/sim/items.js
 </script>
 <script>
+// 玉ノ島：鏡の海のまん中の、争ってはいけない島（決定ログ #45）
+// 内海の国に港を建てて船を造ると、武将を送れる。寄進・市・修行・お願いで「信望」を集め、
+// 「仲立ち」に使うか、ためて年の初めに「鏡の守り手」をねらうかを選ぶ。ほかの大名も同じきまりで動く。
+// s.tama = { ships:[家ごとの船], sin:[家ごとの信望], don:[次に寄進できるターン], used:このターンに使った船（あなた）,
+//            keeper:守り手（いなければ -1）, req:{key, until, from}, want:[求められている名産品], deal:安い品, noNet:{家:ターン}, hist:[文] }
+(function (SG) {
+  'use strict';
+
+  const B = SG.B, C = SG.C, O = SG.Officers, F = SG.fmt, E = SG.Economy, D = SG.Diplo;
+  const TB = () => B.TAMA;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const fam = (c) => SG.WORLD.daimyo[c].fam[0] + '家';
+  const pname = (k) => SG.WORLD.provinces[k][3][0];
+  const map = () => SG.Game.map;
+  const N = () => SG.WORLD.daimyo.length;
+  const provsOf = (s, c) => s.provinces.map((p, k) => (p.owner === c ? k : -1)).filter((k) => k >= 0);
+  const kindOfSpec = () => Object.keys(C.SPECIALTIES);
+
+  // ---------- お社からのお願い ----------
+  // stat：成功しやすくなる能力。sure：かならず成功。food / money：いるもの
+  const REQ = {
+    kaizoku: {
+      name: '海賊退治', stat: 'val', sin: 20, text: '海賊が、玉ノ島へ行く船をおそっています。腕の立つ武将に、追いはらってほしい。', reward: '信望と、海賊がためていたお金',
+      base: 0.25, hurt: true,
+      win: (s, c, o, rng) => { const m = 600e4 + rng.int(7) * 100e4; s.daimyo[c].money += m; return '海賊を追いはらいました！ ためていたお金 ' + F.money(m) + ' も手に入りました。'; },
+      lose: '海賊は手ごわく、けがをして帰ってきました。',
+    },
+    kagami: {
+      name: 'くもった鏡のなぞ', stat: 'int', sin: 14, text: 'お社の大きな鏡が、くもってしまいました。知恵のある武将に、わけを調べてほしい。', reward: '信望と、鏡にうつった「となりの国ぐにのようす」',
+      base: 0.25,
+      win: (s, c, o, rng) => {
+        const qs = new Set();
+        for (const k of provsOf(s, c)) for (const q of map().provinces[k].neighbors) if (s.provinces[q].owner >= 0 && s.provinces[q].owner !== c) qs.add(q);
+        if (c === s.player) for (const q of qs) D.scout(s, q, o, rng);
+        return '鏡のなぞを解きました！ みがいた鏡に、となりの国ぐにのようすがうつりました（' + qs.size + ' か国を忍びで調べたのと同じです）。';
+      },
+      lose: '鏡のなぞは解けませんでした。',
+    },
+    takara: {
+      name: '海の底の宝さがし', stat: 'int', sin: 8, text: '玉ノ島の近くの海に、昔の宝の船がしずんでいるそうです。いっしょに探す武将はいませんか。', reward: '信望と、家宝がひとつ',
+      base: 0.1, ok: (s) => freeKaho(s).length > 0,
+      win: (s, c, o, rng) => {
+        const f = freeKaho(s);
+        if (!f.length) return '宝の船を見つけましたが、中は空でした。';
+        const i = rng.pick(f);
+        SG.Items.toVault(s, c, i);
+        return '海の底から、家宝「' + SG.Items.nameOf(i) + '」が見つかりました！（蔵に入れました）';
+      },
+      lose: '宝の船は見つかりませんでした。',
+    },
+    fune: {
+      name: '難破した船を助ける', stat: 'ldr', sin: 14, text: '嵐で船がこわれ、人びとが流されています。船の扱いがうまい武将に、助けてほしい。', reward: '信望と、助けた武将が家来になる',
+      base: 0.3,
+      win: (s, c, o, rng) => {
+        const x = SG.People.newcomer(s, c, rng, { age: 20 + rng.int(15) });
+        for (const k of O.STATS) x.st[k] = clamp(x.st[k] + 6, 5, 95);
+        x.loy = 85; x.done = true;
+        return '人びとを助けました！ お礼に、' + O.name(x) + 'が家来になりました。';
+      },
+      lose: '波が高く、船を近づけられませんでした。人びとは、近くの漁師に助けられました。',
+    },
+    shiai: {
+      name: '奉納試合', stat: 'val', sin: 12, text: 'お社の祭りで、武芸の試合をします。強い武将に出てほしい。', reward: '信望と、出た武将の大きな手柄',
+      base: 0.2,
+      win: (s, c, o) => { o.merit += 25; if (!o.lord) o.loy = clamp(o.loy + 10, 0, 100); return '奉納試合で勝ちぬきました！ ' + O.name(o) + 'の手柄 +25' + (o.lord ? '' : '・忠誠 +10') + '。'; },
+      lose: '奉納試合は、おしくも負けてしまいました。',
+    },
+    yashiro: {
+      name: 'お社の屋根を直す', stat: 'pol', sin: 18, text: '台風で、お社の屋根がこわれました。大工とお金を出してくれる方はいませんか。', reward: '信望（かならず成功）と、民の喜び',
+      sure: true, money: () => 1000e4,
+      win: (s, c) => { for (const p of s.provinces) if (p.owner === c) p.loyalty = clamp(p.loyalty + 4, 0, 100); return 'お社の屋根がきれいになりました。うわさが広がり、すべての国の民忠が 4 上がりました。'; },
+    },
+    kome: {
+      name: '米を分ける', stat: 'pol', sin: 18, text: '不漁がつづき、玉ノ島の人びとの食べものが足りません。兵糧を分けてほしい。', reward: '信望（かならず成功）と、ほかの大名との友好度',
+      sure: true, food: (s) => 3000 + Math.min(12000, Math.round(s.turn / 24) * 1000),
+      win: (s, c) => { for (let x = 0; x < N(); x++) if (x !== c && D.alive(s, x)) D.addF(s, c, x, 3); return '玉ノ島の人びとは大喜びです。よい行いが知れわたり、すべての大名との友好度が 3 上がりました。'; },
+    },
+  };
+  const freeKaho = (s) => SG.Items.ITEMS.filter((it) => s.kaho[it.i].o < 0 && s.kaho[it.i].c < 0 && s.kahoShop !== it.i && (it.type !== 'nanban' || s.teppo)).map((it) => it.i);
+
+  const DEALS = {
+    food: { name: '兵糧', unit: '石', price: (s) => E.ricePrice(s), give: (dm, n) => { dm.food += n; } },
+    uma: { name: '馬', unit: '頭', price: () => B.WAR.ARMS_PRICE.uma, give: (dm, n) => { dm.arms.uma = (dm.arms.uma || 0) + n; } },
+    yumi: { name: '弓', unit: '張', price: () => B.WAR.ARMS_PRICE.yumi, give: (dm, n) => { dm.arms.yumi = (dm.arms.yumi || 0) + n; } },
+    teppo: { name: '鉄砲', unit: '挺', price: () => B.WAR.ARMS_PRICE.teppo, give: (dm, n) => { dm.arms.teppo = (dm.arms.teppo || 0) + n; } },
+  };
+
+  // ---------- はじめ ----------
+  function init(s, rng) {
+    const n = N();
+    s.tama = { ships: new Array(n).fill(0), sin: new Array(n).fill(0), don: new Array(n).fill(0), used: 0, keeper: -1, req: null, want: [], deal: 'food', noNet: {}, hist: [] };
+    newSeason(s, rng || new SG.RNG(((s.rng >>> 0) ^ 0x7a3a) >>> 0));
+  }
+  function newSeason(s, rng) {
+    const t = s.tama;
+    const last = t.req && t.req.key;
+    const keys = Object.keys(REQ).filter((k) => k !== last && (!REQ[k].ok || REQ[k].ok(s)));
+    t.req = { key: rng.pick(keys), from: s.turn, until: s.turn + B.TURNS_PER_YEAR / 4 };
+    t.want = rng.shuffle(kindOfSpec().slice()).slice(0, TB().WANT);
+    t.deal = rng.pick(Object.keys(DEALS).filter((k) => k !== 'teppo' || s.teppo));
+  }
+
+  // ---------- 行けるかどうか ----------
+  const innerProvs = (s, c) => provsOf(s, c).filter((k) => map().provinces[k].inner);
+  const ports = (s, c) => innerProvs(s, c).filter((k) => E.has(s.provinces[k], 'minato'));
+  const canGo = (s, c) => s.tama.ships[c] > 0 && ports(s, c).length > 0;
+  const seats = (s) => Math.max(0, s.tama.ships[s.player] - s.tama.used); // このターン、あと何人送れるか（あなた）
+  const shipCost = (s, c) => TB().SHIP_COST[s.tama.ships[c]];
+  function shipWhy(s, c) {
+    if (!innerProvs(s, c).length) return '鏡の海（内海）に面した国がありません';
+    if (!ports(s, c).length) return '鏡の海に面した国に、港がありません';
+    if (s.tama.ships[c] >= TB().SHIP_COST.length) return '船はもう ' + TB().SHIP_COST.length + ' そうあります（いちばん多い数です）';
+    if (s.daimyo[c].money < shipCost(s, c)) return 'お金が足りません';
+    return null;
+  }
+  function buyShip(s, c) {
+    const w = shipWhy(s, c);
+    if (w) return { ok: false, text: w };
+    s.daimyo[c].money -= shipCost(s, c);
+    s.tama.ships[c]++;
+    return { ok: true, text: '船ができました！（' + s.tama.ships[c] + ' そうめ）1 そうにつき、毎ターン武将を 1 人、玉ノ島へ送れます。' };
+  }
+  const awayOf = (s, c) => s.officers.filter((o) => o.clan === c && o.away > 0);
+
+  // ---------- 信望 ----------
+  const addSin = (s, c, v) => { s.tama.sin[c] = Math.max(0, Math.round(s.tama.sin[c] + v)); };
+  function ranking(s) {
+    return SG.WORLD.daimyo.map((_, c) => c).filter((c) => D.alive(s, c)).sort((a, b) => s.tama.sin[b] - s.tama.sin[a] || a - b);
+  }
+  const isKeeper = (s, c) => !!s.tama && c >= 0 && s.tama.keeper === c;
+  function note(s, text) {
+    s.tama.hist.unshift({ date: SG.State.dateText(s), text });
+    if (s.tama.hist.length > 12) s.tama.hist.length = 12;
+  }
+
+  // ---------- 島でできること ----------
+  const pw = (o, stat, skill) => 0.6 + o.st[stat] / 125 + (skill && o.sk.includes(skill) ? 0.2 : 0);
+  const DONATE = () => TB().DONATE;
+  const SKILL_OF = { ldr: ['choren', 'bohei', 'teppo'], val: ['ikki'], pol: ['kaikon', 'shosai', 'chisui', 'chikujo', 'jinbo', 'kosho'], int: ['kibo'] };
+
+  const reqChance = (s, o, r) => (r.sure ? 1 : clamp(r.base + (o.st[r.stat] - 30) / 90, 0.1, 0.95));
+  const wantSell = (s, c, all) => Object.entries(s.daimyo[c].items).filter(([k, n]) => n > 0 && (all || s.tama.want.includes(k)));
+  const sellMoney = (s, c, all) => wantSell(s, c, all).reduce((a, [k, n]) => a + n * C.SPECIALTIES[k].price * (s.tama.want.includes(k) ? TB().WANT_RATE : TB().OTHER_RATE), 0);
+  const dealN = (s, money) => Math.floor(money / (DEALS[s.tama.deal].price(s) * TB().DEAL_RATE) / 10) * 10;
+  const shugyoGain = (o, stat) => (o.st[stat] >= 95 ? 0 : o.st[stat] >= 85 ? 2 : o.st[stat] >= 70 ? 3 : 5);
+
+  // key → { stat, cost, why(理由), chance, run }。arg は中身の種類
+  const ACTS = {
+    negai: {
+      name: 'お願いを引き受ける', stat: (s) => REQ[s.tama.req.key].stat,
+      cost: (s) => (s.tama.req && REQ[s.tama.req.key].money ? REQ[s.tama.req.key].money(s) : 0),
+      why: (s, c) => {
+        if (!s.tama.req) return '今の季節のお願いは、もう終わりました';
+        const r = REQ[s.tama.req.key];
+        return r.food && s.daimyo[c].food < r.food(s) ? '兵糧が足りません（' + F.koku(r.food(s)) + ' いります）' : null;
+      },
+      chance: (s, c, o) => reqChance(s, o, REQ[s.tama.req.key]),
+      run: (s, c, o, rng) => {
+        const r = REQ[s.tama.req.key];
+        if (r.food) s.daimyo[c].food -= r.food(s);
+        if (!rng.chance(reqChance(s, o, r))) {
+          if (r.hurt) o.hurt = B.WAR.HURT_TURNS;
+          addSin(s, c, TB().TRY_SIN);
+          return r.lose + '（でも、手をあげてくれたことで信望 +' + TB().TRY_SIN + '。お願いは、まだつづいています）';
+        }
+        addSin(s, c, r.sin);
+        s.tama.req = null;
+        const t = r.win(s, c, o, rng);
+        note(s, fam(c) + 'が「' + r.name + '」を果たしました。');
+        return t + ' 信望 +' + r.sin + '。';
+      },
+    },
+    kishin: {
+      name: '寄進', stat: () => 'pol', cost: (s, c, a) => DONATE()[a || 0][0],
+      why: (s, c) => (s.tama.don[c] > s.turn ? '寄進は季節に 1 回です（あと ' + (s.tama.don[c] - s.turn) + ' ターン）' : null),
+      gain: (s, o, a) => Math.round(DONATE()[a][1] * pw(o, 'pol', 'jinbo')),
+      run: (s, c, o, rng, a) => {
+        const v = ACTS.kishin.gain(s, o, a);
+        addSin(s, c, v);
+        s.tama.don[c] = s.turn + B.TURNS_PER_YEAR / 4;
+        if (a >= 2) note(s, fam(c) + 'が、お社にたくさんの寄進をしました。');
+        return O.name(o) + 'が玉ノ宮に ' + F.money(DONATE()[a][0]) + ' を寄進しました。信望 +' + v + '。';
+      },
+    },
+    ichi: {
+      name: '島の市', stat: () => 'pol', cost: (s, c, a) => (typeof a === 'number' ? TB().DEAL_COST[a] : 0),
+      why: (s, c, a) => ((a === 'want' || a === 'all') && !wantSell(s, c, a === 'all').length ? '売れる名産品がありません' : null),
+      run: (s, c, o, rng, a) => {
+        const dm = s.daimyo[c];
+        const f = pw(o, 'pol', 'shosai');
+        if (a === 'want' || a === 'all') {
+          const list = wantSell(s, c, a === 'all');
+          const hit = list.some(([k]) => s.tama.want.includes(k));
+          const m = Math.round((sellMoney(s, c, a === 'all') * f) / 1e4) * 1e4;
+          for (const [k] of list) dm.items[k] = 0;
+          dm.money += m;
+          if (hit) addSin(s, c, TB().MARKET_SIN);
+          return O.name(o) + 'が島の市で名産品を売りました。お金 +' + F.money(m) + (hit ? '・信望 +' + TB().MARKET_SIN : '') + '。';
+        }
+        const d = DEALS[s.tama.deal];
+        const n = Math.round((dealN(s, TB().DEAL_COST[a]) * f) / 10) * 10;
+        d.give(dm, n);
+        return O.name(o) + 'が島の市で' + d.name + 'を仕入れました。' + d.name + ' +' + F.num(n) + d.unit + '。';
+      },
+    },
+    shugyo: {
+      name: '修行', stat: () => 'int', cost: () => TB().SHUGYO_COST,
+      why: (s, c, a, o) => {
+        if (awayOf(s, c).length >= TB().SHUGYO_MAX) return '道場に入れるのは、1 つの家から ' + TB().SHUGYO_MAX + ' 人までです';
+        if (o && o.lord) return '当主は、家を長くはなれられません';
+        if (o && a && !shugyoGain(o, a)) return 'もう十分に高い能力です';
+        return null;
+      },
+      run: (s, c, o, rng, a) => {
+        o.away = TB().SHUGYO_TURNS; o.learn = a;
+        return O.name(o) + 'が、お社の道場へ修行に出ました（' + O.STAT_NAMES[a] + '）。' + TB().SHUGYO_TURNS / 2 + ' か月後に帰ってきます。';
+      },
+    },
+    nakadachi: {
+      name: '仲立ち', stat: () => 'pol', cost: () => 0,
+      why: (s, c, a) => {
+        if (!a) return null;
+        const m = MEDIATE[a.key];
+        if (s.tama.sin[c] < m.sin) return '信望が足りません（' + m.sin + ' いります）';
+        return m.why ? m.why(s, c, a.x) : null;
+      },
+      run: (s, c, o, rng, a) => {
+        addSin(s, c, -MEDIATE[a.key].sin);
+        return MEDIATE[a.key].run(s, c, a.x, rng) + '（信望 −' + MEDIATE[a.key].sin + '）';
+      },
+    },
+  };
+
+  // ---------- 仲立ち：信望を使って、玉ノ宮に話をまとめてもらう ----------
+  const lands = (s, c) => provsOf(s, c).length;
+  const MEDIATE = {
+    teisen: {
+      name: '停戦の仲立ち', sin: 30, tip: 'えらんだ大名と、1 年のあいだ停戦する。かならず成功する',
+      targets: (s, c) => [...D.neighborClans(s, c)].filter((x) => !D.peace(s, c, x)),
+      none: '停戦できるとなりの大名がいません',
+      run: (s, c, x) => { D.setTruce(s, c, x, B.DIP.TRUCE_TURNS); note(s, fam(c) + 'と' + fam(x) + 'の停戦を、玉ノ宮がまとめました。'); return '玉ノ宮の仲立ちで、' + fam(x) + 'と停戦しました。1 年のあいだ、たがいに攻めません。'; },
+    },
+    nakayoku: {
+      name: '仲なおりの会', sin: 15, tip: 'えらんだ大名との友好度が 20 上がる。同盟への近道になる',
+      targets: (s, c) => SG.WORLD.daimyo.map((_, x) => x).filter((x) => x !== c && D.alive(s, x) && D.fr(s, c, x) < 95),
+      none: '相手がいません',
+      run: (s, c, x) => { D.addF(s, c, x, 20); return fam(x) + 'と玉ノ島で会い、ゆっくり話をしました。友好度 +20' + (c === s.player ? '（いま ' + D.frTo(s, x) + '）' : '') + '。'; },
+    },
+    harai: {
+      name: '悪名のおはらい', sin: 20, tip: '悪名を 10 下げる',
+      why: (s, c) => ((s.daimyo[c].infamy || 0) > 0 ? null : '悪名はありません'),
+      run: (s, c) => { s.daimyo[c].infamy = Math.max(0, s.daimyo[c].infamy - 10); return 'お社でおはらいを受けました。悪名が 10 下がりました（いま ' + s.daimyo[c].infamy + '）。'; },
+    },
+    toku: {
+      name: '包囲網をとく', sin: 80, tip: 'あなたをねらう包囲網を終わらせる。1 年のあいだ、新しい包囲網もできない',
+      why: (s, c) => (s.dip.net && s.dip.net.target === c ? null : 'あなたをねらう包囲網はありません'),
+      run: (s, c) => { s.dip.net = null; s.tama.noNet[c] = s.turn + B.TURNS_PER_YEAR; note(s, '玉ノ宮のとりなしで、' + fam(c) + '包囲網がとかれました。'); return '玉ノ宮のとりなしで、包囲網がとかれました。1 年のあいだは、新しい包囲網もできません。'; },
+    },
+    yobikake: {
+      name: '包囲網をよびかける', sin: 80, tip: TB().CALL_LANDS + ' か国以上持つ大名をひとつえらび、まわりの大名たちにねらわせる（あなたは入らない）',
+      why: (s) => (s.dip.net ? 'もう' + fam(s.dip.net.target) + '包囲網があります' : null),
+      targets: (s, c) => SG.WORLD.daimyo.map((_, x) => x).filter((x) => x !== c && lands(s, x) >= TB().CALL_LANDS && !((s.tama.noNet[x] || 0) > s.turn) && !D.isAlly(s, c, x) && callMembers(s, c, x).length),
+      none: TB().CALL_LANDS + ' か国以上持つ、ねらえる大名がいません',
+      run: (s, c, x) => {
+        const members = callMembers(s, c, x);
+        s.dip.net = { target: x, members, since: s.turn, until: s.turn + B.TURNS_PER_YEAR };
+        for (const m of members) D.addF(s, m, x, -20);
+        D.addF(s, c, x, -15);
+        note(s, fam(c) + 'のよびかけで、' + fam(x) + '包囲網ができました。');
+        return 'よびかけに ' + members.length + ' つの大名家がこたえ、' + fam(x) + '包囲網ができました！（' + members.map(fam).join('・') + '）';
+      },
+    },
+  };
+  function callMembers(s, c, x) {
+    const nb = D.neighborClans(s, x);
+    return SG.WORLD.daimyo.map((_, m) => m).filter((m) => m !== c && m !== x && m !== s.player && D.alive(s, m) && nb.has(m) && !D.isAlly(s, m, x));
+  }
+
+  // できるかどうか（だめなら理由）
+  function why(s, c, key, o, arg) {
+    const A = ACTS[key];
+    if (!ports(s, c).length) return '鏡の海に面した国に、港がありません';
+    if (!s.tama.ships[c]) return '船がありません';
+    if (c === s.player && seats(s) <= 0) return 'このターンの船は、もう出ました';
+    const w = A.why && A.why(s, c, arg, o);
+    if (w) return w;
+    if (o && o.done) return o.away > 0 ? '修行に出ています' : 'このターンはもう仕事をしました';
+    if (s.daimyo[c].money < A.cost(s, c, arg)) return 'お金が足りません（' + F.money(A.cost(s, c, arg)) + ' いります）';
+    return null;
+  }
+  function run(s, c, key, o, arg, rng) {
+    const w = why(s, c, key, o, arg);
+    if (w) return { ok: false, text: w };
+    s.daimyo[c].money -= ACTS[key].cost(s, c, arg);
+    if (c === s.player) s.tama.used++;
+    o.done = true;
+    o.merit += 2;
+    return { ok: true, text: ACTS[key].run(s, c, o, rng, arg) };
+  }
+  // 見込み（武将をえらぶ画面）
+  function preview(s, c, key, o, arg) {
+    if (key === 'negai') return '成功の見込み ' + Math.round(ACTS.negai.chance(s, c, o) * 100) + '%';
+    if (key === 'kishin') return '信望 +' + ACTS.kishin.gain(s, o, arg);
+    if (key === 'shugyo') return O.STAT_NAMES[arg] + ' +' + shugyoGain(o, arg);
+    if (key === 'ichi') {
+      const f = pw(o, 'pol', 'shosai');
+      if (typeof arg === 'number') return DEALS[s.tama.deal].name + ' +' + F.num(Math.round((dealN(s, TB().DEAL_COST[arg]) * f) / 10) * 10) + DEALS[s.tama.deal].unit;
+      return 'お金 +' + F.money(Math.round((sellMoney(s, c, arg === 'all') * f) / 1e4) * 1e4);
+    }
+    return 'かならず成功';
+  }
+
+  // ---------- 毎ターン ----------
+  // 命令のあと・日付が進む前：ほかの大名が船を造り、武将を送る
+  function tickAI(s, rng) {
+    const ev = [];
+    for (const c of rng.shuffle(SG.WORLD.daimyo.map((_, i) => i))) {
+      if (c === s.player || !D.alive(s, c) || !ports(s, c).length) continue;
+      const dm = s.daimyo[c], t = s.tama;
+      const cost = shipCost(s, c);
+      if (cost && dm.money > cost * (t.ships[c] ? 3 : 1.5) && rng.chance(TB().AI_SHIP_P)) buyShip(s, c);
+      if (!t.ships[c] || !rng.chance(TB().AI_GO_P * (1 + 0.4 * (t.ships[c] - 1)))) continue;
+      const offs = O.ofClan(s, c).filter((o) => !o.done && !(o.hurt > 0));
+      if (offs.length < 2) continue; // 国の守りと仕事に人がいる
+      aiAct(s, c, offs, rng, ev);
+    }
+    return ev;
+  }
+  const bestBy = (offs, k) => offs.slice().sort((a, b) => b.st[k] - a.st[k])[0];
+  function aiAct(s, c, offs, rng, ev) {
+    const t = s.tama, dm = s.daimyo[c], kd = D.kindKey(c), P = s.player;
+    const near = D.neighborClans(s, P).has(c);
+    const go = (key, o, arg) => run(s, c, key, o, arg, rng).ok;
+    // 1. 包囲網にねらわれていたら、とく
+    const pol = bestBy(offs, 'pol');
+    if (s.dip.net && s.dip.net.target === c && t.sin[c] >= MEDIATE.toku.sin && rng.chance(0.3) && go('nakadachi', pol, { key: 'toku' })) { ev.push({ kind: 'warnews', owner: P, text: '玉ノ宮のとりなしで、' + fam(c) + '包囲網がとかれました。' }); return; }
+    // 2. 強くなりすぎた大名に、包囲網をよびかける（策略型・外交型）
+    if ((kd === 'sakuryaku' || kd === 'gaiko') && t.sin[c] >= MEDIATE.yobikake.sin && s.turn >= TB().AI_CALL_TURN && !s.dip.net) {
+      const xs = MEDIATE.yobikake.targets(s, c).filter((x) => D.neighborClans(s, c).has(x) || lands(s, x) >= B.DIP.NET_LANDS).sort((a, b) => lands(s, b) - lands(s, a));
+      if (xs.length && rng.chance(0.4)) {
+        const x = xs[0];
+        if (go('nakadachi', pol, { key: 'yobikake', x })) {
+          ev.push({ kind: x === P ? 'war' : 'warnews', owner: P, text: fam(c) + 'が玉ノ島でよびかけて、' + fam(x) + '包囲網ができました' + (x === P ? '！ 玉ノ島の「仲立ち」や、外交で、敵を減らしましょう。' : '。') });
+          return;
+        }
+      }
+    }
+    // 3. 強いとなりの大名に、停戦の仲立ちをたのむ
+    if (t.sin[c] >= MEDIATE.teisen.sin && rng.chance(kd === 'mosho' ? 0.05 : 0.3)) {
+      const strong = MEDIATE.teisen.targets(s, c).filter((x) => D.power(s, x) > D.power(s, c) * 1.4).sort((a, b) => D.power(s, b) - D.power(s, a))[0];
+      if (strong === P) {
+        // あなたには、使者が来る（断ることもできる）
+        if (!(s.offers || []).length && s.turn >= (t.askCool || 0)) { t.askCool = s.turn + 12; addSin(s, c, -MEDIATE.teisen.sin); pol.done = true; s.offers = [{ kind: 'mediate', from: c }]; return; }
+      } else if (strong != null && go('nakadachi', pol, { key: 'teisen', x: strong })) {
+        if (near || D.neighborClans(s, P).has(strong)) ev.push({ kind: 'warnews', owner: P, text: '玉ノ宮の仲立ちで、' + fam(c) + 'と' + fam(strong) + 'が停戦しました。' });
+        return;
+      }
+    }
+    // 4. お願い（季節のはじめの 2 ターンは、あなたにゆずる）
+    if (t.req && s.turn >= t.req.from + TB().REQ_WAIT && rng.chance(TB().AI_REQ_P)) {
+      const r = REQ[t.req.key], o = bestBy(offs, r.stat);
+      if (reqChance(s, o, r) > 0.5 && dm.money > ACTS.negai.cost(s) * 2 && (!r.food || dm.food > r.food(s) * 4)) {
+        go('negai', o);
+        if (!t.req && canGo(s, P)) ev.push({ kind: 'tama', owner: P, text: '玉ノ島のお願い「' + r.name + '」は、' + fam(c) + 'が果たしました。' });
+        return;
+      }
+    }
+    // 5. 寄進・修行・市
+    const cs = [];
+    if (t.don[c] <= s.turn) {
+      const share = { gaiko: 0.14, naisei: 0.12, sakuryaku: 0.09, mosho: 0.05 }[kd];
+      const a = DONATE().map((d) => d[0]).filter((m) => m <= dm.money * share).length - 1;
+      if (a >= 0) cs.push(['kishin', pol, Math.min(a, 3), 3]);
+    }
+    const young = offs.filter((o) => !o.lord).sort((a, b) => a.age - b.age)[0];
+    if (young && offs.length >= 5 && dm.money > TB().SHUGYO_COST * 4) {
+      const st = kd === 'mosho' ? 'val' : kd === 'naisei' ? 'pol' : kd === 'sakuryaku' ? 'int' : rng.pick(O.STATS);
+      cs.push(['shugyo', young, st, kd === 'mosho' ? 3 : 1]);
+    }
+    if (sellMoney(s, c, false) > 200e4) cs.push(['ichi', pol, 'want', 2]);
+    if (!cs.length) return;
+    let r = rng.next() * cs.reduce((a, x) => a + x[3], 0);
+    const x = cs.find((y) => (r -= y[3]) <= 0) || cs[0];
+    go(x[0], x[1], x[2]);
+  }
+
+  // 日付が進んだあと：修行の帰り・季節の入れかえ・年の初めの守り手
+  function tick(s, rng, ch) {
+    const ev = [], t = s.tama, P = s.player;
+    t.used = 0;
+    for (const o of s.officers) {
+      if (!(o.away > 0)) continue;
+      if (o.clan < 0) { o.away = 0; continue; }
+      if (--o.away > 0) continue;
+      // 留守のあいだに国が取られていたら、本拠地へ帰る
+      if (!s.provinces[o.prov] || s.provinces[o.prov].owner !== o.clan) o.prov = s.provinces[s.daimyo[o.clan].capital].owner === o.clan ? s.daimyo[o.clan].capital : provsOf(s, o.clan)[0];
+      const st = o.learn || 'int', v = shugyoGain(o, st);
+      o.st[st] = clamp(o.st[st] + v, 1, 120);
+      o.merit += 5;
+      let sk = '';
+      const cand = SKILL_OF[st].filter((k) => !o.sk.includes(k) && (k !== 'teppo' || s.teppo));
+      if (cand.length && o.sk.length < 3 && rng.chance(TB().SHUGYO_SKILL)) { const k = rng.pick(cand); o.sk.push(k); sk = ' 特技「' + C.SKILLS[k].name + '」を身につけました！'; }
+      delete o.learn;
+      if (o.clan === P) ev.push({ kind: 'people', owner: P, text: O.name(o) + 'が修行から帰ってきました。' + O.STAT_NAMES[st] + ' +' + v + '。' + sk });
+    }
+    if (ch.season) newSeason(s, rng);
+    if (ch.year) ev.push(...chooseKeeper(s));
+    if (t.keeper >= 0 && !D.alive(s, t.keeper)) t.keeper = -1;
+    return ev;
+  }
+  // 年の初め：信望のいちばん高い大名が「鏡の守り手」になる。守り手の信望は 0 に、ほかの大名は半分になる
+  function chooseKeeper(s) {
+    const t = s.tama, P = s.player, ev = [];
+    const old = t.keeper;
+    const top = ranking(s).filter((x) => x !== old)[0]; // 2 年つづけてはなれない
+    t.keeper = top != null && t.sin[top] >= TB().KEEPER_MIN ? top : -1;
+    const c = t.keeper;
+    if (c >= 0) {
+      for (let x = 0; x < N(); x++) if (x !== c && D.alive(s, x)) D.addF(s, c, x, TB().KEEPER_F);
+      note(s, fam(c) + 'が「鏡の守り手」になりました（信望 ' + t.sin[c] + '）。');
+      if (c === P) ev.push({ kind: 'tama', owner: P, good: true, text: '玉ノ宮から「鏡の守り手」にえらばれました！ この 1 年、民忠が上がりやすく、ほかの大名は攻めにくくなり、降伏もすすめやすくなります。' });
+      else ev.push({ kind: 'tama', owner: P, text: fam(c) + 'が「鏡の守り手」にえらばれました（信望 ' + t.sin[c] + (canGo(s, P) ? '。あなたは ' + t.sin[P] : '') + '）。この 1 年、守り手を攻めると信望が下がります。' });
+    }
+    // 守り手は、集めた信望を使いきる
+    t.sin = t.sin.map((v, x) => (x === c ? 0 : Math.floor(v * TB().YEAR_KEEP)));
+    return ev;
+  }
+
+  // 守り手を攻めると、信望が下がり、ほかの大名によく思われない
+  function onAttack(s, a, b) {
+    if (!isKeeper(s, b) || a < 0) return '';
+    addSin(s, a, -TB().ATTACK_SIN);
+    for (let x = 0; x < N(); x++) if (x !== a && x !== b && D.alive(s, x)) D.addF(s, a, x, -TB().ATTACK_F);
+    return '「鏡の守り手」を攻めたため、' + fam(a) + 'の信望が ' + TB().ATTACK_SIN + ' 下がり、ほかの大名との友好度も下がりました。';
+  }
+  const noNet = (s, c) => !!s.tama && (s.tama.noNet[c] || 0) > s.turn;
+
+  SG.Tama = {
+    REQ, ACTS, MEDIATE, DEALS, init, innerProvs, ports, canGo, seats, shipCost, shipWhy, buyShip, awayOf, addSin, ranking, isKeeper,
+    why, run, preview, tickAI, tick, onAttack, noNet, sellMoney, wantSell, dealN, shugyoGain,
+  };
+})(window.SG);
+
+//# sourceURL=sengoku/js/sim/tama.js
+</script>
+<script>
 // ゲームの状態（セーブするもの）とターンの進行
 // 地図の形はシードから毎回作り直すので保存しない。保存するのは国の持ち主と数値、日付、乱数の状態など。
 (function (SG) {
@@ -5287,6 +5898,8 @@ button.cmd.locked { opacity: 0.45; }
     SG.Officers.create(s, map);
     SG.Diplo.init(s);
     SG.Items.init(s);
+    s.teppo = null;
+    SG.Tama.init(s);
     s.teppoAt = B.TEPPO.FROM_TURN + Math.floor(Math.random() * B.TEPPO.SPAN); // 鉄砲伝来のターン（ゲームごとに変わる）
     s.teppo = null;
     // 自分の国は最初は自分で命令する（おまかせは国ごとに切りかえる）
@@ -5305,6 +5918,8 @@ button.cmd.locked { opacity: 0.45; }
     for (const n of war.news) if (n.near) ev.push({ kind: n.big ? 'war' : 'warnews', owner: s.player, text: n.text });
     // 外交・計略・包囲網
     ev.push(...SG.Diplo.tick(s, rng));
+    // 玉ノ島：ほかの大名の船
+    ev.push(...SG.Tama.tickAI(s, rng));
     // 出世を待つ不満・ほかの大名の出世
     ev.push(...SG.People.tick(s));
     s.provinces.forEach((p, k) => {
@@ -5326,6 +5941,7 @@ button.cmd.locked { opacity: 0.45; }
     if (d.month !== before.month) ev.push(...SG.People.monthly(s, rng)); // 天寿
     ev.push(...SG.Items.tick(s, rng, d.season !== before.season)); // 商人の家宝
     ev.push(...teppoTick(s, rng)); // 鉄砲伝来・鉄砲鍛冶
+    ev.push(...SG.Tama.tick(s, rng, { season: d.season !== before.season, year: d.year !== before.year })); // 玉ノ島：修行の帰り・お願い・鏡の守り手
     if (d.part === 0 && d.season !== before.season) {
       const msg = {
         春: '春になりました。野菜がとれはじめます。',
@@ -5337,7 +5953,7 @@ button.cmd.locked { opacity: 0.45; }
     }
     ev.push(...SG.Economy.tick(s, rng));
     for (const o of s.officers) {
-      o.done = false;
+      o.done = o.away > 0; // 玉ノ島で修行中の武将は、帰るまで仕事ができない
       o.tried = false;
       if (o.hurt > 0) o.hurt--;
     }
@@ -5410,6 +6026,11 @@ button.cmd.locked { opacity: 0.45; }
       if (s.teppoAt == null) s.teppoAt = Math.max(s.turn + 12, B.TEPPO.FROM_TURN) + ((s.rng >>> 0) % B.TEPPO.SPAN);
       if (s.teppo === undefined) s.teppo = null;
       s.v = 6;
+    },
+    // 玉ノ島（船・信望・鏡の守り手）
+    6: (s) => {
+      SG.Tama.init(s);
+      s.v = 7;
     },
   };
   function fromSave(obj) {
@@ -6262,6 +6883,12 @@ button.cmd.locked { opacity: 0.45; }
       d.classList.toggle('mine', !!st && st.provinces[k].owner === st.player);
       d.classList.toggle('sel', this.sel.includes(k));
     });
+    // 玉ノ島の札：今の「鏡の守り手」
+    const kp = st && st.tama ? st.tama.keeper : -1;
+    (this.decoLabels || []).forEach((d, i) => {
+      const sm = d.querySelector('small');
+      if (sm) sm.innerHTML = SG.R(kp >= 0 ? '守り手 ' + SG.WORLD.daimyo[kp].fam[0] + '家' : this.m.decos[i].note);
+    });
   };
 
   MapView.prototype.resize = function () {
@@ -6414,6 +7041,14 @@ button.cmd.locked { opacity: 0.45; }
     return -1;
   };
 
+  // まん中の島（とその札）をタップしたか
+  MapView.prototype.decoAt = function (px, py) {
+    const v = this.view, C = this.m.CELL;
+    const x = (px - v.ox) / v.s / C, y = (py - v.oy) / v.s / C;
+    if (this.m.prov[Math.floor(y) * this.m.W + Math.floor(x)] >= 0) return -1;
+    return (this.m.decos || []).findIndex((d) => Math.abs(x - d.x) < 16 && Math.abs(y - d.y) < 12);
+  };
+
   MapView.prototype.bindInput = function () {
     const cv = this.cv;
     const pts = new Map();
@@ -6474,7 +7109,10 @@ button.cmd.locked { opacity: 0.45; }
         moved = true;
         pinch = null;
       } else if (pts.size === 0) {
-        if (!moved && !multi && e.type === 'pointerup' && this.onTap) this.onTap(this.provAt(p.x, p.y));
+        if (!moved && !multi && e.type === 'pointerup' && this.onTap) {
+          if (this.onDeco && this.decoAt(p.x, p.y) >= 0) this.onDeco();
+          else this.onTap(this.provAt(p.x, p.y));
+        }
         start = null;
         pinch = null;
       }
@@ -7193,6 +7831,7 @@ button.cmd.locked { opacity: 0.45; }
     const ownerRow = h('div.powner', null,
       h('span.swatch', { style: 'background:' + (owner ? owner.color : '#888') }),
       T(owner ? owner.fam[0] + '家' + (mine ? '（あなたの国）' : '') : '持ち主なし', 'span'),
+      SG.Tama.isKeeper(s, pv.owner) ? h('span.ntag', { 'data-term': '鏡の守り手', html: SG.R('鏡の守り手') }) : null,
     );
     add(panel, head, ownerRow);
 
@@ -7213,6 +7852,7 @@ button.cmd.locked { opacity: 0.45; }
       const st = D.statusText(s, c);
       add(panel, h('div.prel', null,
         T('友好度 ' + f + '（' + D.fWord(f) + '）' + (st ? '・' + st : ''), 'span'),
+        SG.Tama.isKeeper(s, c) ? T('「鏡の守り手」です。攻めると、あなたの信望とほかの大名との友好度が下がります', 'span.warn') : null,
         T(D.kindKnown(s, c) ? D.kindOf(c).name + '：' + D.kindOf(c).tip : '性格：？（忍びで分かる）', 'span.muted'),
       ));
       if (SG.Game.map.provinces[k].neighbors.some((q) => s.provinces[q].owner === s.player)) {
@@ -7263,7 +7903,7 @@ button.cmd.locked { opacity: 0.45; }
       see ? row('支城', pv.branches + '／' + pv.branchMax, '支城') : null,
       row('気候', SG.MapGen.CLIMATES[mp.climate], '気候'),
       row('地形', '平地 ' + pct(mp.plain) + '%・森 ' + pct(mp.forest) + '%・丘 ' + pct(mp.hill) + '%・山 ' + pct(mp.mountain) + '%'),
-      row('海・川', (mp.coastal ? '海に面している' : '海に面していない') + '・' + (mp.river ? '川がある' : '川はない')),
+      row('海・川', (mp.inner ? '鏡の海に面している' : mp.coastal ? '海に面している' : '海に面していない') + '・' + (mp.river ? '川がある' : '川はない')),
     );
     add(panel, table);
 
@@ -7313,6 +7953,7 @@ button.cmd.locked { opacity: 0.45; }
       row('次の米', 'あと ' + fc.toHarvest + ' ターン（約 ' + F.koku(fc.rice) + '）'),
       row('装備', '馬 ' + F.num(dm.arms.uma) + '・弓 ' + F.num(dm.arms.yumi), '装備'),
       dm.infamy ? row('悪名', String(dm.infamy), '悪名') : null,
+      s.tama.ships[s.player] ? row('信望', s.tama.sin[s.player] + '（船 ' + s.tama.ships[s.player] + ' そう）', '信望') : null,
       row('名産品', Object.entries(dm.items).filter(([, n]) => n).map(([key, n]) => C.SPECIALTIES[key].name + ' ' + n).join('・') || 'まだない', '名産品'),
     ));
     add(box, h('div.plabel2', null, T('わが家の国（タップでくわしく）', 'span')));
@@ -7464,6 +8105,7 @@ button.cmd.locked { opacity: 0.45; }
       }
       if (catKey === 'gaiko' || catKey === 'keiryaku') {
         add(extra, button('大名の一覧', () => clanList(G), 'mid', { 'data-tip': '友好度・同盟・性格を見る' }));
+        if (catKey === 'gaiko') add(extra, button('玉ノ島へ', () => { m.close(); SG.TamaUI.open(G); }, 'mid', { 'data-tip': '船で武将を送り、信望を集める。停戦の仲立ちもたのめる' }));
         if (s.dip.net) add(extra, T(SG.WORLD.daimyo[s.dip.net.target].fam[0] + '家包囲網：' + s.dip.net.members.map((c) => SG.WORLD.daimyo[c].fam[0] + '家').join('・'), 'span.muted'));
       }
       if (catKey === 'jinji') {
@@ -7797,7 +8439,7 @@ button.cmd.locked { opacity: 0.45; }
       o.item != null ? row('家宝', SG.Items.ITEMS[o.item].name + '（' + SG.Items.effText(o.item) + '。能力にふくまれています）', '家宝') : null,
       mine && !o.lord ? row('忠誠', String(o.loy), '忠誠') : null,
       mine ? row('手柄', String(o.merit) + (!o.lord && o.rank < 4 ? '（次の身分まで ' + SG.People.meritNeed(o) + '）' : ''), '手柄') : null,
-      mine ? row('このターン', o.done ? '仕事をしました' : 'まだ仕事をしていません') : null,
+      mine ? row('このターン', o.away > 0 ? '玉ノ島で修行中（あと ' + o.away + ' ターン）' : o.done ? '仕事をしました' : 'まだ仕事をしていません') : null,
       o.hurt > 0 ? row('けが', 'あと ' + o.hurt + ' ターン（能力が少し下がっています）') : null,
     );
     add(body, tbl);
@@ -7850,7 +8492,7 @@ button.cmd.locked { opacity: 0.45; }
           ...['ldr', 'val', 'pol', 'int'].map((key) => h('td', { text: o.st[key], class: o.st[key] >= 80 ? 'hi' : null })),
           h('td', { text: o.age }),
           h('td', { text: o.lord || tab !== 'mine' ? '―' : o.loy, class: !o.lord && tab === 'mine' && o.loy < 50 ? 'lo' : null }),
-          h('td', { html: SG.R(tab !== 'mine' ? '―' : o.done ? '済' : 'まだ') }),
+          h('td', { html: SG.R(tab !== 'mine' ? '―' : o.away > 0 ? '修行' : o.done ? '済' : 'まだ') }),
         ));
       }
       add(body, h('div.tscroll', null, tbl), T('見出しを押すと並べかえます。名前を押すと、くわしく見られます。', 'p.note'));
@@ -7878,6 +8520,7 @@ button.cmd.locked { opacity: 0.45; }
       const left = D.allyLeft(s, s.player, c);
       if (left > 0 && left <= 6) out.push({ lv: 1, text: SG.WORLD.daimyo[c].fam[0] + '家との同盟が、もうすぐ切れます。仲よくしておけば、また結べます。' });
     }
+    out.push(...SG.TamaUI.advice(s));
     const nw = SG.People.waiting(s).length;
     if (nw) out.push({ lv: 1, text: '手柄がたまって、出世させられる武将が ' + nw + ' 人います（「人事」の「出世」）。' });
     const n = idleAll(s).length;
@@ -7933,6 +8576,7 @@ button.cmd.locked { opacity: 0.45; }
   }
 
   SG.Command = {
+    refresh, rngOf,
     clanList, open, officerDetail, officerList, merchant, taxDialog, rewardDialog, castellanDialog, advice, idleAll, myProvs, bar, face, promoteDialog, kahoDialog, zukan };
 })(window.SG);
 
@@ -8816,7 +9460,7 @@ button.cmd.locked { opacity: 0.45; }
       h('div.tfoot', null,
         button('環境チェック', () => diag(G), 'small'),
         button('設定', () => settings(G), 'small'),
-        h('span.ver', { text: 'v' + SG.VERSION + '（Phase 5）' }),
+        h('span.ver', { text: 'v' + SG.VERSION }),
       ),
     );
     scr.append(box);
@@ -9095,6 +9739,7 @@ button.cmd.locked { opacity: 0.45; }
     body.append(h('div.frow', null,
       button('武将一覧', () => SG.Command.officerList(G), 'mid'),
       button('大名の一覧', () => SG.Command.clanList(G), 'mid'),
+      button('玉ノ島', () => { SG.UI.closeTop(); SG.TamaUI.open(G); }, 'mid'),
       button('年貢を決める', () => SG.Command.taxDialog(G), 'mid'),
       button('商人と取引', () => SG.Command.merchant(G), 'mid'),
       button('家宝の図鑑', () => SG.Command.zukan(G), 'mid'),
@@ -9314,6 +9959,267 @@ button.cmd.locked { opacity: 0.45; }
 })(window.SG);
 
 //# sourceURL=sengoku/js/ui/maker.js
+</script>
+<script>
+// 玉ノ島の画面（決定ログ #45）：地図の玉ノ島をタップするか、「外交」「情報」の「玉ノ島へ」で開く
+(function (SG) {
+  'use strict';
+
+  const { h, T, button, modal } = SG.UI;
+  const F = SG.fmt, B = SG.B, C = SG.C, O = SG.Officers, TM = SG.Tama, D = SG.Diplo;
+  const TB = () => B.TAMA;
+  const add = (el, ...kids) => el.append(...kids.flat().filter((x) => x != null && x !== false));
+  const fam = (c) => SG.WORLD.daimyo[c].fam[0] + '家';
+  const pname = (k) => SG.WORLD.provinces[k][3][0];
+  const actName = (s, key) => TM.ACTS[key].name;
+
+  // ---------- 島の絵（動かない 1 枚絵。季節で色が変わる） ----------
+  function scene(s) {
+    const W = 260, H = 58;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H; cv.className = 'tscene';
+    const g = cv.getContext('2d');
+    const px = (c, x, y, w, hh) => { g.fillStyle = c; g.fillRect(x, y, w, hh); };
+    const se = SG.State.dateOf(s).season;
+    const pal = {
+      春: ['#cfe3ea', '#e6eee6', '#8fbf6a', '#e8a9bd', '#f3c9d6'], 夏: ['#a9d3ea', '#d5ebf0', '#6faf4e', '#3f8a3a', '#5fa84c'],
+      秋: ['#e9d9bd', '#f2e7cf', '#b7ae5e', '#c96a35', '#dd9440'], 冬: ['#c3ccd6', '#dfe5ea', '#dfe6e4', '#5e7a70', '#f4f6f4'],
+    }[se];
+    px(pal[0], 0, 0, W, 20); px(pal[1], 0, 14, W, 12);
+    // 遠くの山（輪の島）
+    for (let x = 0; x < W; x++) { const m = 5 + Math.round(3 * Math.sin(x / 17) + 2 * Math.sin(x / 7 + 1)); px('#8fa6b4', x, 26 - m, 1, m); }
+    px('#5a90b6', 0, 26, W, H - 26); px('#6fa3c4', 0, 26, W, 3); px('#4a7fa8', 0, 46, W, H - 46);
+    for (let i = 0; i < 46; i++) { const r = SG.hash2(i, 3, 77); px('#86b4cf', r % W, 30 + ((r >>> 9) % 26), 4 + (r >>> 15) % 4, 1); }
+    // 島
+    for (let x = -62; x <= 62; x++) { const t = Math.sqrt(1 - (x / 62.5) ** 2); const top = Math.round(17 * t + 2 * Math.sin(x / 6)); px(pal[2], 130 + x, 42 - top, 1, top); px('#dfcf98', 130 + x, 42, 1, Math.max(1, Math.round(4 * t))); }
+    // 木
+    for (let i = 0; i < 20; i++) {
+      const r = SG.hash2(i, 9, 31); const x = 78 + (r % 104); if (x > 112 && x < 152) continue;
+      const y = 26 + ((r >>> 8) % 9) + Math.round(Math.abs(x - 130) / 12); px('#6b4a2b', x + 2, y + 5, 1, 3); px(pal[3], x, y, 5, 5); px(pal[4], x + 1, y - 1, 3, 2);
+    }
+    // お社
+    px('#5a4636', 121, 25, 20, 9); px('#f4f1e8', 123, 27, 16, 6); px('#3a2e26', 129, 27, 4, 7); px('#7a3b2c', 117, 21, 28, 3); px('#5e2c21', 120, 18, 22, 3); px('#d8b34a', 130, 16, 2, 3); px('#8f8a80', 119, 34, 24, 2);
+    // 海の鳥居
+    const tx = 86, ty = 36;
+    px('#a83623', tx + 4, ty + 4, 2, 11); px('#a83623', tx + 12, ty + 4, 2, 11); px('#c8452f', tx, ty + 1, 18, 2); px('#2b2620', tx - 1, ty, 20, 1); px('#c8452f', tx + 2, ty + 5, 14, 1);
+    px('#7fb0cd', tx + 2, ty + 15, 14, 1);
+    // 船：あなたの船の数だけ
+    const col = SG.WORLD.daimyo[s.player].color;
+    for (let i = 0; i < s.tama.ships[s.player]; i++) {
+      const x = [40, 196, 14][i], y = [44, 47, 36][i];
+      px('#6b4a2b', x, y, 20, 3); px('#53361f', x + 2, y + 3, 16, 1); px('#53361f', x + 9, y - 11, 1, 11); px('#f4f1e8', x + 4, y - 11, 11, 8); px(col, x + 7, y - 9, 5, 4); px('#86b4cf', x - 2, y + 4, 24, 1);
+    }
+    return cv;
+  }
+
+  // ---------- 画面 ----------
+  function open(G, startTab) {
+    const s = G.state;
+    if (G.mode !== 'play' || !s || !s.tama) return null;
+    const P = s.player, t = s.tama;
+    let tab = startTab || 'do', result = '';
+    const body = h('div.tama');
+    const m = modal({ title: '玉ノ島', body, cls: 'wide' });
+
+    function draw() {
+      const top = m.body.scrollTop;
+      body.innerHTML = '';
+      const go = TM.canGo(s, P);
+      const rank = TM.ranking(s).indexOf(P) + 1;
+      add(body, scene(s));
+      add(body, h('div.cmdhead', null,
+        h('span', { 'data-term': '信望' }, T('信望 ' + t.sin[P], 'b')), T(t.sin[P] ? '（' + rank + ' 位）' : '', 'span'),
+        T('船 ' + t.ships[P] + ' そう' + (go ? '（このターン、あと ' + TM.seats(s) + ' 人送れる）' : ''), 'span'),
+        T('お金 ' + F.money(s.daimyo[P].money), 'span'),
+        h('span', { 'data-term': '鏡の守り手' }, T('鏡の守り手：' + (t.keeper >= 0 ? fam(t.keeper) + (t.keeper === P ? '（あなた）' : '') : 'まだいない'), 'span')),
+      ));
+      const tabs = h('div.seg');
+      for (const [key, label] of [['do', 'できること'], ['rank', '信望の順位'], ['rule', '島のきまり']]) add(tabs, button(label, () => { tab = key; draw(); m.body.scrollTop = 0; }, 'segbtn' + (tab === key ? ' on' : '')));
+      add(body, tabs);
+      if (result) add(body, h('div.result', { html: SG.R(result) }));
+      if (tab === 'do') drawDo(go); else if (tab === 'rank') drawRank(); else drawRule();
+      m.body.scrollTop = top;
+    }
+
+    // --- できること ---
+    function drawDo(go) {
+      if (!go) add(body, steps());
+      const r = t.req && TM.REQ[t.req.key];
+      const jobs = h('div.jobs');
+      // お願い（季節に 1 つ）
+      if (r) {
+        const w = TM.why(s, P, 'negai', null, null);
+        const need = [r.money ? 'お金 ' + F.money(r.money(s)) : '', r.food ? '兵糧 ' + F.koku(r.food(s)) : ''].filter(Boolean).join('・');
+        const b = button('', () => pickOfficer('negai', null), 'job req');
+        b.innerHTML = '';
+        add(b, T('お社のお願い：' + r.name, 'span.jname'), T('あと ' + (t.req.until - s.turn) + ' ターン', 'span.jstat'),
+          h('span.jsub', { html: SG.R(r.text + (need ? '（' + need + '）' : '')) }),
+          T('お礼：' + r.reward + '（信望 +' + r.sin + '）' + (w && go ? '　※' + w : ''), 'span.jtip'));
+        b.disabled = !!w;
+        add(jobs, b);
+      } else add(body, T('この季節のお願いは、もう果たされました。次の季節に、新しいお願いが出ます。', 'p.muted'));
+      const cell = (key, sub, tip, fn) => {
+        const w = TM.why(s, P, key, null, null);
+        const b = button('', fn, 'job');
+        b.innerHTML = '';
+        add(b, T(actName(s, key), 'span.jname'), T(w && go ? w : sub, 'span.jsub' + (w && go ? '.why' : '')), T(tip, 'span.jtip'));
+        b.disabled = !!w;
+        add(jobs, b);
+      };
+      cell('kishin', '季節に 1 回', 'お社にお金をおさめて、信望を上げる', () => pickArg('kishin'));
+      cell('ichi', '求められている品：' + t.want.map((k) => C.SPECIALTIES[k].name).join('・'), '名産品を高く売る。' + TM.DEALS[t.deal].name + 'が安く買える', () => pickArg('ichi'));
+      const aw = TM.awayOf(s, P);
+      cell('shugyo', aw.length ? '修行中：' + aw.map((o) => O.name(o) + '（あと ' + o.away + ' ターン）').join('・') : TB().SHUGYO_TURNS / 2 + ' か月。能力が上がる', '帰るまで、仕事も合戦もできない', () => pickArg('shugyo'));
+      cell('nakadachi', '信望を使う', '停戦・仲なおり・包囲網のことを、お社にたのむ', () => pickMediate());
+      add(body, jobs);
+      if (go) {
+        const sw = TM.shipWhy(s, P);
+        const row = h('div.frow');
+        if (t.ships[P] < TB().SHIP_COST.length) add(row, button('船をふやす（' + F.money(TM.shipCost(s, P)) + '）', buy, 'mid', { disabled: sw ? true : null, 'data-tip': '1 そうにつき、毎ターン武将を 1 人送れる' }));
+        add(body, row);
+        add(body, T('武将を送ると、その武将のこのターンの仕事になります。信望は「仲立ち」で使うか、ためて正月に「鏡の守り手」をねらうか、えらびましょう。', 'p.note'));
+      }
+    }
+    function buy() {
+      const r = TM.buyShip(s, P);
+      SG.Sound.se(r.ok ? 'coin' : 'back');
+      if (r.ok) SG.State.log(s, '玉ノ島へ行く船を造りました（' + t.ships[P] + ' そうめ）。');
+      result = r.text;
+      SG.Command.refresh(G);
+      draw();
+    }
+    // 船がないとき：行くまでの 3 つの手順
+    function steps() {
+      const inn = TM.innerProvs(s, P), po = TM.ports(s, P);
+      const li = (ok, text, btn) => h('div.srow', null, h('span', { html: '<b class="' + (ok ? 'ok' : 'ng') + '">' + (ok ? '✓' : '・') + '</b> ' + SG.R(text) }), btn ? h('div.sbtns', null, btn) : null);
+      const sw = TM.shipWhy(s, P);
+      const box = h('div.tsteps', null,
+        T('玉ノ島へ行くには、船がいります', 'h3'),
+        li(inn.length, '鏡の海（まん中の内海）に面した国を持つ' + (inn.length ? '：' + inn.slice(0, 5).map(pname).join('・') + (inn.length > 5 ? ' など' : '') : '')),
+        li(po.length, 'その国に「港」を建てる（「内政」の「施設を建てる」。' + F.money(C.FACILITIES.minato.cost) + '）' + (po.length ? '：' + po.map(pname).join('・') : ''),
+          inn.length && !po.length ? button('内政へ', () => { m.close(); SG.Command.open(G, 'naisei', inn[0]); }, 'mid') : null),
+        li(t.ships[P] > 0, '船を造る（' + F.money(TB().SHIP_COST[0]) + '）', po.length && !t.ships[P] ? button('船を造る', buy, 'mid primary', { disabled: sw ? true : null, 'data-tip': sw || null }) : null),
+      );
+      return box;
+    }
+
+    // --- 何を ---
+    function choice(title, list, back) {
+      const box = h('div.jobs');
+      const sub = modal({ title, body: h('div', null, back ? T(back, 'p.muted') : null, box) });
+      for (const c of list) {
+        const b = button('', () => { sub.close(); c.go(); }, 'job');
+        b.innerHTML = '';
+        add(b, T(c.name, 'span.jname'), T(c.why || c.sub || ' ', 'span.jsub' + (c.why ? '.why' : '')), T(c.tip || '', 'span.jtip'));
+        b.disabled = !!c.why;
+        add(box, b);
+      }
+    }
+    function pickArg(key) {
+      const w = (a) => TM.why(s, P, key, null, a);
+      if (key === 'kishin') return choice('寄進：いくらおさめますか', TB().DONATE.map((d, i) => ({ name: F.money(d[0]), sub: '信望 約 +' + d[1], tip: '政治の高い武将ほど、よく伝わる', why: w(i), go: () => pickOfficer(key, i) })));
+      if (key === 'ichi') {
+        const d = TM.DEALS[t.deal];
+        const cnt = (all) => TM.wantSell(s, P, all).map(([k, n]) => C.SPECIALTIES[k].name + ' ' + n).join('・');
+        return choice('島の市', [
+          { name: '求められている品を売る', sub: '約 ' + F.money(TM.sellMoney(s, P, false)), tip: cnt(false) + '（ふつうの ' + TB().WANT_RATE + ' 倍の値段。信望も +' + TB().MARKET_SIN + '）', why: w('want'), go: () => pickOfficer(key, 'want') },
+          { name: '名産品を全部売る', sub: '約 ' + F.money(TM.sellMoney(s, P, true)), tip: cnt(true) + '（ほかの品は ' + TB().OTHER_RATE + ' 倍）', why: w('all'), go: () => pickOfficer(key, 'all') },
+          ...TB().DEAL_COST.map((m2, i) => ({ name: d.name + 'を仕入れる', sub: F.money(m2) + 'で約 ' + F.num(TM.dealN(s, m2)) + d.unit, tip: 'ふつうの半分くらいの値段。季節で品が変わる', why: w(i), go: () => pickOfficer(key, i) })),
+        ], '求められている品：' + t.want.map((k) => C.SPECIALTIES[k].name).join('・') + '（季節で変わる）。手もとの品をためておいて、求められたときに売るのがコツです。');
+      }
+      return choice('修行：何をきたえますか', O.STATS.map((k) => ({ name: O.STAT_NAMES[k], sub: '+2〜5', tip: { ldr: '率いる兵が強くなる', val: '一騎打ちに強くなる', pol: '内政と外交がうまくなる', int: '計略がうまくなる' }[k], why: w(k), go: () => pickOfficer('shugyo', k) })),
+        F.money(TB().SHUGYO_COST) + 'と ' + TB().SHUGYO_TURNS + ' ターンかかります。能力の低い武将ほどよく伸び、特技を覚えることもあります。1 つの家から ' + TB().SHUGYO_MAX + ' 人まで。');
+    }
+    function pickMediate() {
+      choice('仲立ち：何をたのみますか', Object.entries(TM.MEDIATE).map(([key, M]) => {
+        const xs = M.targets ? M.targets(s, P) : null;
+        const why = TM.why(s, P, 'nakadachi', null, { key }) || (xs && !xs.length ? M.none : null);
+        return { name: M.name, sub: '信望 ' + M.sin + ' を使う', tip: M.tip, why, go: () => (xs ? pickTarget(key, xs) : pickOfficer('nakadachi', { key })) };
+      }), 'いまの信望は ' + t.sin[P] + ' です。使うと、正月の「鏡の守り手」えらびでは不利になります。');
+    }
+    function pickTarget(key, xs) {
+      const land = (x) => s.provinces.filter((p) => p.owner === x).length;
+      choice(TM.MEDIATE[key].name + '：どの大名ですか', xs.sort((a, b) => land(b) - land(a)).map((x) => ({
+        name: fam(x), sub: land(x) + 'か{国|こく}・友好度 ' + D.frTo(s, x), tip: D.statusText(s, x) || (D.neighborClans(s, P).has(x) ? 'となりの大名' : ''), go: () => pickOfficer('nakadachi', { key, x }),
+      })));
+    }
+    // --- だれが ---
+    function pickOfficer(key, arg) {
+      const stat = key === 'shugyo' ? arg : TM.ACTS[key].stat(s);
+      const list = h('div.olist2');
+      const sub = modal({ title: actName(s, key) + '：だれを送りますか', body: list, cls: 'wide' });
+      const cands = O.ofClan(s, P).filter((o) => !o.done).sort((a, b) => (key === 'shugyo' ? a.age - b.age : b.st[stat] - a.st[stat]));
+      if (!cands.length) add(list, T('このターン、送れる武将がいません（みんな仕事をしました）。', 'p.muted'));
+      for (const o of cands) {
+        const w = TM.why(s, P, key, o, arg);
+        const b = button('', () => {
+          sub.close();
+          const r = TM.run(s, P, key, o, arg, SG.Command.rngOf(s));
+          SG.Sound.se(r.ok ? (key === 'negai' && t.req ? 'back' : 'good') : 'back');
+          if (r.ok) SG.State.log(s, '玉ノ島：' + r.text);
+          result = r.text;
+          SG.Command.refresh(G);
+          draw();
+          m.body.scrollTop = 0;
+        }, 'orow');
+        b.innerHTML = '';
+        add(b, SG.Command.face(s, o, 44), T(O.name(o), 'span.oname'), T(O.rankName(o) + '・' + pname(o.prov), 'span.orank'),
+          T(O.STAT_NAMES[stat] + ' ' + o.st[stat], 'span.ostat'), T(w || TM.preview(s, P, key, o, arg), 'span.oprev' + (w ? '.why' : '')),
+          key === 'shugyo' ? T(o.age + '歳' + (o.sk.length ? '・' + o.sk.map((x) => C.SKILLS[x].name).join('・') : ''), 'span.oskill') : null);
+        b.disabled = !!w;
+        add(list, b);
+      }
+    }
+
+    // --- 順位 ---
+    function drawRank() {
+      const rk = TM.ranking(s).filter((c) => t.sin[c] > 0 || c === P || t.ships[c] > 0);
+      const max = Math.max(TB().KEEPER_MIN, ...rk.map((c) => t.sin[c]));
+      add(body, T('正月に、信望のいちばん高い大名（' + TB().KEEPER_MIN + ' 以上）が「鏡の守り手」になります。いまの守り手は、つづけてなることはできません。', 'p.muted'));
+      const box = h('div.trank');
+      rk.slice(0, 10).concat(rk.indexOf(P) >= 10 ? [P] : []).forEach((c) => add(box, h('div.trow' + (c === P ? '.me' : ''), null,
+        T(String(rk.indexOf(c) + 1), 'span.tno'), h('span.swatch', { style: 'background:' + SG.WORLD.daimyo[c].color }), T(fam(c) + (t.keeper === c ? '（守り手）' : ''), 'span.tnm'),
+        h('span.btrack', null, h('span.bfill', { style: 'width:' + Math.round((t.sin[c] / max) * 100) + '%' })), T(String(t.sin[c]), 'span.tv'), T('船 ' + t.ships[c], 'span.muted'))));
+      add(body, box);
+      add(body, T('島での出来事', 'h3'));
+      if (!t.hist.length) add(body, T('まだありません。', 'p.muted'));
+      for (const x of t.hist) add(body, h('div.hrow', null, T(x.date, 'span.hdate'), T(x.text, 'span')));
+    }
+    // --- きまり ---
+    function drawRule() {
+      const li = (x) => h('li', { html: SG.R(x) });
+      add(body, T('玉ノ島は、だれのものでもない島です。お社「玉ノ宮」があり、ここで争ってはいけません。', 'p'),
+        T('信望を集める', 'h3'), h('ul.note', null, li('お社のお願いを引き受ける（季節に 1 つ。早い者勝ち）'), li('お金を寄進する（季節に 1 回）'), li('求められている名産品を、島の市で売る')),
+        T('信望の使い道は 2 つ', 'h3'), h('ul.note', null, li('すぐ使う：「仲立ち」で、かならず停戦したり、強い大名に包囲網をよびかけたりする'), li('ためる：正月に 1 位なら「鏡の守り手」になる')),
+        T('鏡の守り手（1 年間）', 'h3'), h('ul.note', null,
+          li('すべての国の民忠が上がりやすい'), li('ほかの大名が、攻めてきにくい'), li('ほかの大名との友好度が ' + TB().KEEPER_F + ' 上がる'), li('降伏勧告が、小さい力の差でもできる'),
+          li('守り手を攻めた大名は、信望が ' + TB().ATTACK_SIN + ' 下がり、ほかの大名にもきらわれる')),
+        T('正月に、守り手の信望は 0 に、ほかの大名の信望は半分になります。守り手には、2 年つづけてなれません。', 'p.note'));
+    }
+    draw();
+    return m;
+  }
+
+  // 軍師の助言
+  function advice(s) {
+    const out = [], P = s.player, t = s.tama;
+    if (!t) return out;
+    if (TM.canGo(s, P)) {
+      if (t.req && TM.seats(s) > 0) out.push({ lv: t.req.from === s.turn ? 2 : 1, text: '玉ノ島から、お願い「' + TM.REQ[t.req.key].name + '」がとどいています（あと ' + (t.req.until - s.turn) + ' ターン）。ほかの大名に先をこされる前に、武将を送りましょう。' });
+      if (t.don[P] <= s.turn && s.daimyo[P].money > 3000e4) out.push({ lv: 1, text: '玉ノ島のお社に、この季節の寄進ができます。' });
+      const tl = B.TURNS_PER_YEAR - s.tiy, rk = TM.ranking(s).filter((c) => c !== t.keeper);
+      if (tl <= 6 && t.keeper !== P && rk[0] !== P && t.sin[P] > 0 && t.sin[rk[0]] - t.sin[P] <= 40) out.push({ lv: 1, text: '正月に「鏡の守り手」がえらばれます。1 位の' + fam(rk[0]) + 'まで、信望はあと ' + (t.sin[rk[0]] - t.sin[P] + 1) + ' です。' });
+    } else if (s.turn >= 12) {
+      if (TM.ports(s, P).length && !TM.shipWhy(s, P)) out.push({ lv: 1, text: '船を造れば、玉ノ島へ武将を送れます。地図のまん中の島をタップしましょう。' });
+      else if (TM.innerProvs(s, P).length && !TM.ports(s, P).length && s.daimyo[P].money > 6000e4) out.push({ lv: 1, text: '鏡の海に面した国に港を建てて船を造ると、玉ノ島へ行けます。停戦の仲立ちや修行ができます。' });
+    }
+    return out;
+  }
+
+  SG.TamaUI = { open, advice };
+})(window.SG);
+
+//# sourceURL=sengoku/js/ui/tama.js
 </script>
 <script>
 // 軍師の教え（チュートリアル。企画書 §14-3・決定ログ #19）
@@ -9787,6 +10693,7 @@ button.cmd.locked { opacity: 0.45; }
     G.map = SG.MapGen.build();
     G.view = new SG.MapView($('map'), $('labels'), G.map);
     G.view.onTap = onTap;
+    G.view.onDeco = () => { if (G.mode === 'play') SG.TamaUI.open(G); };
     const z = $('zoom');
     z.append(
       SG.UI.button('＋', () => G.view.zoomBy(1.4), 'zbtn', { 'aria-label': '大きくする' }),
